@@ -261,6 +261,11 @@ check bash -c 'tuios --version 2>&1 | grep -Eq "[0-9]+\.[0-9]+\.[0-9]+"'
 check test -f /usr/share/licenses/tuios/LICENSE
 check bash -c '! grep -q "custom/updates" /usr/share/atomic-hyprland/waybar/config.jsonc'
 check grep -qx 'Hidden=true' /etc/xdg/autostart/nvidia-settings-load.desktop
+# Steam Input udev rules (Fedora's steam-devices): the Steam Flatpak reads DualSense,
+# Switch Pro and Steam Controllers through hidraw and cannot ship these rules itself.
+check rpm -q steam-devices
+check grep -q 'ATTRS{idProduct}=="0ce6", MODE="0660", TAG+="uaccess"' /usr/lib/udev/rules.d/60-steam-input.rules
+check udevadm verify /usr/lib/udev/rules.d/60-steam-input.rules
 check rpm -q fuse-libs
 # Dan's tool list
 check rpm -q mosh wireshark nmap arp-scan tcpdump mtr iperf3 nmap-ncat socat bind-utils tio minicom pandoc-cli flameshot azure-cli awscli2 opentofu ansible cava helix git-delta ShellCheck direnv glow age virt-viewer tailscale orca-ide restic btrfs-progs
