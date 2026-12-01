@@ -28,6 +28,8 @@ for f in env input binds rules look monitors autostart; do check test -f /usr/sh
 check bash -c '! grep -rq special_scale_factor /usr/share/atomic-hyprland /etc/skel'
 check grep -q 'rounding = 3' /usr/share/atomic-hyprland/hypr/look.lua
 check grep -q 'gaps_out = 8' /usr/share/atomic-hyprland/hypr/look.lua
+# --verify-config accepts any window-rule effect name, so pin the Steam game rule's text
+check grep -qF 'hl.window_rule({ match = { class = "^steam_app_\\d+$" }, fullscreen = true })' /usr/share/atomic-hyprland/hypr/rules.lua
 check test -f /etc/skel/.config/hypr/hyprland.lua
 check test -f /etc/skel/.config/hypr/local.lua
 check bash -c '! test -e /etc/skel/.config/hypr/conf'
