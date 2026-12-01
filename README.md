@@ -313,6 +313,24 @@ without the hardware: `hypr-test` has no GPU and runs the same image.
   akmods stage has an empty `FROM`. Use `just build`, which passes the pinned
   pair.
 
+## Steam and controllers
+
+Steam is not in the image. Hosts that want it get Flathub's
+`com.valvesoftware.Steam` from ansible-homelab-cfg (`desktop_flatpaks_extra`),
+which brings its own 32-bit NVIDIA libraries through the `GL32.nvidia-<ver>`
+extension, so the image stays `MULTILIB=0`.
+
+- **Controller rules are in the image.** A Flatpak cannot install host udev
+  rules, and Steam Input reads DualShock/DualSense, Switch Pro and Steam
+  Controllers through `hidraw`. The image installs Fedora's `steam-devices`
+  (Valve's `60-steam-input.rules` and `60-steam-vr.rules`, no dependencies),
+  so they update with the image. Xbox and generic pads work without them,
+  through the kernel's `xpad`.
+- **What the rules grant.** They tag the listed controllers' device nodes, and
+  `/dev/uinput`, `uaccess`: the user at the seat can read them, and any
+  program running as that user can create virtual input devices (Steam needs
+  that to remap a controller into a keyboard or mouse).
+
 ## VM runbook
 
 ```bash

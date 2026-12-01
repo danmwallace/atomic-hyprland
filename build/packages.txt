@@ -113,6 +113,10 @@ flatpak
 chromium
 # AppImages (OpenRGB and friends) need the FUSE 2 library
 fuse-libs
+# Steam Input udev rules (Valve's 60-steam-input.rules, plus 60-steam-vr.rules):
+# the Steam Flatpak cannot install host rules, and without them Steam Input
+# cannot open DualSense, Switch Pro or Steam Controllers through hidraw
+steam-devices
 
 # Dan's tool list, 2026-11-08 (all Fedora). nmap-ncat provides nc.
 # network
