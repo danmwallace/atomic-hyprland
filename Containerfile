@@ -14,7 +14,7 @@ ARG IMAGE_VERSION=dev
 # The repo this image is built from: the OCI label and the agent's PR target.
 # A fork changes this one line.
 ARG IMAGE_SOURCE=https://github.com/danmwallace/atomic-hyprland
-ARG CLAUDE_CODE_VERSION=2.1.329
+ARG CLAUDE_CODE_VERSION=2.1.335
 ARG TUIOS_VERSION=0.13.3
 # sha256 of tuios_${TUIOS_VERSION}_Linux_x86_64.tar.gz. Bump it by hand with
 # the version: take the line for that file from the release's checksums.txt.
