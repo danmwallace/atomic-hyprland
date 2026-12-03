@@ -1,8 +1,10 @@
 #!/usr/bin/bash
-# waybar custom/gpu: one glyph, the temperature in the tooltip, class critical at 80 °C.
-# NVIDIA's driver exposes no hwmon, so the card is read with nvidia-smi when
-# present; otherwise the CPU package temperature stands in (hypr-test, laptops
-# without a dGPU). Always prints JSON, even with nothing readable.
+# waybar custom/gpu: one glyph on the bar; the tooltip lists CPU, GPU and fan readings.
+# The class follows the hotter of CPU and GPU (warm at 70 °C, critical at 80 °C) so a
+# glance at the glyph's colour is enough. "alt" carries the numbers for a host that
+# wants them as text: set "format": "{alt}" on custom/gpu in ~/.config/waybar/local.jsonc.
+# NVIDIA's driver exposes no hwmon, so the card is read with nvidia-smi when present.
+# Always prints JSON, even with nothing readable.
 set -uo pipefail
 proc="${GPU_PROC_ROOT:-/proc}"
 hwmon_root="${HWMON_ROOT:-/sys/class/hwmon}"
@@ -10,7 +12,7 @@ hwmon_root="${HWMON_ROOT:-/sys/class/hwmon}"
 pci_root="${PCI_ROOT:-/sys/bus/pci/devices}"
 
 # A runtime-suspended NVIDIA card (hybrid laptop on the iGPU) must stay asleep:
-# nvidia-smi would wake it every poll. Report the CPU instead until it is up.
+# nvidia-smi would wake it every poll. Report it as asleep until it is up.
 nvidia_asleep() {
     local d
     for d in "${pci_root}"/*; do
@@ -21,24 +23,58 @@ nvidia_asleep() {
     return 1
 }
 
-temp=""; label=""
-if [[ -e "${proc}/driver/nvidia/version" ]] && command -v nvidia-smi >/dev/null 2>&1 && ! nvidia_asleep; then
-    temp="$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')"
-    label="gpu"
+# One integer from a sysfs file, or failure: dell_smm reads go through SMM calls that
+# sometimes fail (EIO, empty), and one bad file must not cost the other readings.
+read_int() {
+    local v
+    v="$(cat "$1" 2>/dev/null)" && [[ "${v}" =~ ^[0-9]+$ ]] && printf '%s\n' "${v}"
+}
+
+cpu=""; gpu=""; gpu_asleep=0; fan_lines=()
+for d in "${hwmon_root}"/hwmon*; do
+    [[ -f "${d}/name" ]] || continue
+    case "$(cat "${d}/name")" in
+        coretemp|k10temp|zenpower|cpu_thermal)
+            if [[ -z "${cpu}" ]] && v="$(read_int "${d}/temp1_input")"; then cpu="$(( v / 1000 ))"; fi ;;
+        dell_smm|alienware_wmi)
+            for f in "${d}"/fan*_input; do
+                n="${f##*/}"; n="${n%_input}"
+                label="${n}"
+                [[ -f "${d}/${n}_label" ]] && label="$(cat "${d}/${n}_label")"
+                v="$(read_int "${f}")" || continue
+                fan_lines+=("${label} ${v} rpm")
+            done ;;
+    esac
+done
+
+if [[ -e "${proc}/driver/nvidia/version" ]] && command -v nvidia-smi >/dev/null 2>&1; then
+    if nvidia_asleep; then
+        gpu_asleep=1
+    else
+        gpu="$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')"
+    fi
 fi
-if [[ -z "${temp}" ]]; then
-    for d in "${hwmon_root}"/hwmon*; do
-        [[ -f "${d}/name" ]] || continue
-        case "$(cat "${d}/name")" in
-            coretemp|k10temp|zenpower|cpu_thermal)
-                [[ -f "${d}/temp1_input" ]] && temp="$(( $(cat "${d}/temp1_input") / 1000 ))" && label="cpu" && break ;;
-        esac
-    done
+[[ "${cpu}" =~ ^[0-9]+$ ]] || cpu=""
+[[ "${gpu}" =~ ^[0-9]+$ ]] || gpu=""
+
+if [[ -z "${cpu}" && -z "${gpu}" ]]; then
+    printf '{"text":"󰢮","tooltip":"temperature unavailable","class":"unknown","percentage":0,"alt":""}\n'
+    exit 0
 fi
 
-if [[ "${temp}" =~ ^[0-9]+$ ]]; then
-    class=normal; (( temp >= 80 )) && class=critical
-    printf '{"text":"󰢮","tooltip":"%s %s °C","class":"%s","percentage":%s}\n' "${label}" "${temp}" "${class}" "${temp}"
-else
-    printf '{"text":"󰢮","tooltip":"temperature unavailable","class":"unknown","percentage":0}\n'
+lines=(); alt=""; hot=0
+if [[ -n "${cpu}" ]]; then lines+=("cpu ${cpu} °C"); alt="󰻠 ${cpu}°"; hot="${cpu}"; fi
+if [[ -n "${gpu}" ]]; then
+    lines+=("gpu ${gpu} °C"); alt="${alt:+${alt}  }󰢮 ${gpu}°"
+    (( gpu > hot )) && hot="${gpu}"
+elif (( gpu_asleep )); then
+    lines+=("gpu asleep")
 fi
+lines+=("${fan_lines[@]}")
+
+class=normal
+(( hot >= 70 )) && class=warm
+(( hot >= 80 )) && class=critical
+tooltip="$(printf '%s\n' "${lines[@]}")"
+jq -nc --arg tooltip "${tooltip}" --arg class "${class}" --arg alt "${alt}" --argjson pct "${hot}" \
+    '{text: "󰢮", tooltip: $tooltip, class: $class, percentage: $pct, alt: $alt}'

@@ -24,6 +24,7 @@
     "custom/gpu",
     "custom/claude",
     "custom/agent",
+    "power-profiles-daemon",
     "battery",
     "idle_inhibitor",
     "custom/notifications",
@@ -143,6 +144,17 @@
     "interval": 5,
     "format": "{}",
     "tooltip": true
+  },
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip": true,
+    "tooltip-format": "Power profile: {profile}\nDriver: {driver}",
+    "format-icons": {
+      "default": "󰾅",
+      "performance": "󰓅",
+      "balanced": "󰾅",
+      "power-saver": "󰾆"
+    }
   },
   "custom/agent": {
     "exec": "/usr/libexec/atomic-hyprland/waybar/agent",

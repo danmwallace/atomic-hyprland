@@ -330,6 +330,13 @@ extension, so the image stays `MULTILIB=0`.
   `/dev/uinput`, `uaccess`: the user at the seat can read them, and any
   program running as that user can create virtual input devices (Steam needs
   that to remap a controller into a keyboard or mouse).
+- **Performance profile while a game runs.** `atomic-hyprland-game-profile`, a
+  user unit, watches Hyprland for `steam_app_*` windows. The first one switches
+  tuned-ppd to `performance` (on the Alienware, the firmware's performance fan
+  and power profile); the last one closing puts back the profile you had. Pick
+  another profile mid-game (the bar's power-profile button) and it is left
+  alone. Each switch is logged: `journalctl --user -t game-profile`. Turn it
+  off with `systemctl --user mask atomic-hyprland-game-profile.service`.
 
 ## VM runbook
 

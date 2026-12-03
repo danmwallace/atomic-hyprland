@@ -48,7 +48,7 @@
 }
 
 #clock, #bluetooth, #network, #pulseaudio, #cpu, #memory, #custom-gpu, #custom-agent, #custom-claude,
-#battery, #idle_inhibitor, #custom-notifications, #custom-tray-toggle, #tray {
+#battery, #power-profiles-daemon, #idle_inhibitor, #custom-notifications, #custom-tray-toggle, #tray {
   padding: 0 9px;
   color: @foreground_dim;
 }
@@ -60,7 +60,7 @@
 #battery.charging, #battery.plugged, #idle_inhibitor.activated, #custom-notifications.dnd, #bluetooth.connected, #custom-agent.running {
   color: @accent;
 }
-#battery.warning:not(.charging), #custom-claude.warning, #custom-agent.pending {
+#battery.warning:not(.charging), #power-profiles-daemon.performance, #custom-gpu.warm, #custom-claude.warning, #custom-agent.pending {
   color: @warning;
 }
 #battery.critical:not(.charging), #custom-gpu.critical, #custom-claude.critical, #pulseaudio.muted, #network.disconnected {

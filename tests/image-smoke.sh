@@ -77,6 +77,9 @@ for u in waybar swaync swaybg hypridle; do
     check test -L /etc/systemd/user/graphical-session.target.wants/$u.service
 done
 check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-battery.timer
+# Steam games switch tuned-ppd to performance while open (tests/test-game-profile.sh covers the logic)
+check test -x /usr/libexec/atomic-hyprland/game-profile
+check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-game-profile.service
 check test -f /etc/skel/.config/waybar/config.jsonc
 check bash -c '! test -e /etc/skel/.config/waybar/config'
 check jq -e . /etc/skel/.config/waybar/config.jsonc
@@ -95,6 +98,9 @@ check bash -c '! grep -q local.jsonc /usr/share/atomic-hyprland/managed-files.tx
 check grep -qx .config/waybar/config /usr/share/atomic-hyprland/skel.retired
 # Launcher, power menu, lock screen, terminals, btop
 check rpm -q btop
+# Temperature tools for the second-screen terminal: sensors (fans + all hwmon), nvtop (GPU)
+check rpm -q lm_sensors nvtop
+check sensors -v
 check test -x /usr/bin/hypr-power
 check bash -c '! rpm -q wlogout'
 check test "$(readlink /etc/skel/.config/wofi/style.css)" = ../atomic-hyprland/current/theme/wofi.css
