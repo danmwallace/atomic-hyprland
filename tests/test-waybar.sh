@@ -107,6 +107,12 @@ check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fakesys"'" '"$libexec
 echo suspended > "$pci/0000:01:00.0/power/runtime_status"
 check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"gpu asleep\")) and (.alt | test(\"71\") | not)"'
 echo active > "$pci/0000:01:00.0/power/runtime_status"
+# flaky reads (dell_smm SMM calls can fail): skip the bad file, keep every other reading
+flaky=$(mktemp -d); mkdir -p "$flaky/hwmon0" "$flaky/hwmon1" "$flaky/hwmon2"
+echo coretemp > "$flaky/hwmon0/name"; : > "$flaky/hwmon0/temp1_input"
+echo dell_smm > "$flaky/hwmon1/name"; : > "$flaky/hwmon1/fan1_input"; echo 2400 > "$flaky/hwmon1/fan2_input"
+echo coretemp > "$flaky/hwmon2/name"; echo 50000 > "$flaky/hwmon2/temp1_input"
+check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$flaky"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"cpu 50 °C\")) and (.tooltip | test(\"fan2 2400 rpm\")) and (.tooltip | test(\"fan1\") | not)"'
 # a warm style exists next to critical
 check grep -q '#custom-gpu.warm' $skel/waybar/style.css
 # power profiles: tuned-ppd speaks the PPD D-Bus API; glyph-only, profile in the tooltip, click cycles (module default)

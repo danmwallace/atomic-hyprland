@@ -59,6 +59,14 @@ check bash -c "printf 'openwindow>>a1,1,steam_app_1,G\nclosewindow>>a1\n' | PATH
 rm -f "$busfail"
 printf 'openwindow>>a1,1,steam_app_1,G\n' | run
 check grep -qx performance "$state"
+# 9 unit stopped mid-game (logout, shutdown): SIGTERM restores the earlier profile
+echo balanced > "$state"; : > "$log"
+fifo="$tmp/fifo"; mkfifo "$fifo"
+PATH="$bin:$PATH" "$script" --stdin < "$fifo" & pid=$!
+exec 3>"$fifo"; printf 'openwindow>>a1,1,steam_app_1,G\n' >&3; sleep 0.5
+kill -TERM "$pid"; wait "$pid"; exec 3>&-
+check grep -qx balanced "$state"
+check bash -c "tail -1 $log | grep -qx 'set balanced'"
 # 7 socket mode without a Hyprland instance: clear failure
 check bash -c "! env -u HYPRLAND_INSTANCE_SIGNATURE $script"
 # 8 unit: bound to the session like waybar, restarts, runs the script

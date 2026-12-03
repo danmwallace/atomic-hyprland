@@ -32,8 +32,20 @@ switch() {
 declare -A games=()
 saved=""
 
+# Put back the profile the first game window replaced, unless Dan changed it since.
+restore() {
+    local cur
+    if [[ -n "${saved}" ]] && cur="$(get_profile)" && [[ "${cur}" == performance ]]; then
+        switch performance "${saved}"
+    fi
+    saved=""
+}
+
 handle() {
     local line addr rest class cur
+    # Logout or shutdown with a game still open: tuned keeps its profile across
+    # reboots, so restore now. Set here: handle runs in the pipeline's subshell.
+    trap 'restore; exit 0' TERM INT HUP
     while IFS= read -r line; do
         case "${line}" in
             openwindow\>\>*)
@@ -57,12 +69,7 @@ handle() {
                 addr="${line#closewindow>>}"
                 [[ -n "${games[${addr}]+x}" ]] || continue
                 unset 'games[$addr]'
-                if (( ${#games[@]} == 0 )) && [[ -n "${saved}" ]]; then
-                    if cur="$(get_profile)" && [[ "${cur}" == performance ]]; then
-                        switch performance "${saved}"
-                    fi
-                    saved=""
-                fi
+                (( ${#games[@]} == 0 )) && restore
                 ;;
         esac
     done

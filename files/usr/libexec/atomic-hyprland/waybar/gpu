@@ -23,19 +23,26 @@ nvidia_asleep() {
     return 1
 }
 
+# One integer from a sysfs file, or failure: dell_smm reads go through SMM calls that
+# sometimes fail (EIO, empty), and one bad file must not cost the other readings.
+read_int() {
+    local v
+    v="$(cat "$1" 2>/dev/null)" && [[ "${v}" =~ ^[0-9]+$ ]] && printf '%s\n' "${v}"
+}
+
 cpu=""; gpu=""; gpu_asleep=0; fan_lines=()
 for d in "${hwmon_root}"/hwmon*; do
     [[ -f "${d}/name" ]] || continue
     case "$(cat "${d}/name")" in
         coretemp|k10temp|zenpower|cpu_thermal)
-            [[ -z "${cpu}" && -f "${d}/temp1_input" ]] && cpu="$(( $(cat "${d}/temp1_input") / 1000 ))" ;;
+            if [[ -z "${cpu}" ]] && v="$(read_int "${d}/temp1_input")"; then cpu="$(( v / 1000 ))"; fi ;;
         dell_smm|alienware_wmi)
             for f in "${d}"/fan*_input; do
-                [[ -f "${f}" ]] || continue
                 n="${f##*/}"; n="${n%_input}"
                 label="${n}"
                 [[ -f "${d}/${n}_label" ]] && label="$(cat "${d}/${n}_label")"
-                fan_lines+=("${label} $(cat "${f}") rpm")
+                v="$(read_int "${f}")" || continue
+                fan_lines+=("${label} ${v} rpm")
             done ;;
     esac
 done
