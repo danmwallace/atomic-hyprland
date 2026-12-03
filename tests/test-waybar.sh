@@ -100,7 +100,14 @@ check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$
 fans=$(mktemp -d); cp -r "$fakesys/hwmon0" "$fans/"; mkdir -p "$fans/hwmon1" "$fans/hwmon2"
 echo dell_smm > "$fans/hwmon1/name"; echo 2400 > "$fans/hwmon1/fan1_input"; echo "Processor Fan" > "$fans/hwmon1/fan1_label"
 echo alienware_wmi > "$fans/hwmon2/name"; echo 0 > "$fans/hwmon2/fan1_input"
-check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fans"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"Processor Fan 2400 rpm\")) and (.tooltip | test(\"fan1 0 rpm\"))"'
+# both drivers report the same fans on Alienwares: alienware_wmi wins (its max rpm is right), dell_smm is the fallback
+check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fans"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"fan1 0 rpm\")) and (.tooltip | test(\"Processor Fan\") | not)"'
+dellonly=$(mktemp -d); cp -r "$fakesys/hwmon0" "$fans/hwmon1" "$dellonly/"
+check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$dellonly"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"Processor Fan 2400 rpm\"))"'
+# driver 620+ reports a decimal temperature (52.75): round it, don't drop it
+printf '#!/bin/sh\necho 52.75\n' > "$bin/nvidia-smi"
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"gpu 53 °C\")) and (.alt | test(\"53°\"))"'
+printf '#!/bin/sh\necho 71\n' > "$bin/nvidia-smi"
 # no fan hwmon (Framework): no rpm line at all
 check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"rpm\")) | not"'
 # sleeping card: says so instead of hiding it
