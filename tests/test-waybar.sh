@@ -22,7 +22,7 @@ libexec=files/usr/libexec/atomic-hyprland
 
 check jq -e . "$cfg"
 check bash -c 'jq -e ".\"modules-left\" == [\"hyprland/workspaces\",\"hyprland/window\"] and .\"modules-center\" == [\"clock\"]" '"$cfg"
-check bash -c 'jq -e ".\"modules-right\" == [\"group/tray-drawer\",\"bluetooth\",\"network\",\"pulseaudio\",\"cpu\",\"memory\",\"custom/gpu\",\"custom/claude\",\"custom/agent\",\"battery\",\"idle_inhibitor\",\"custom/notifications\",\"custom/power\"]" '"$cfg"
+check bash -c 'jq -e ".\"modules-right\" == [\"group/tray-drawer\",\"bluetooth\",\"network\",\"pulseaudio\",\"cpu\",\"memory\",\"custom/gpu\",\"custom/claude\",\"custom/agent\",\"power-profiles-daemon\",\"battery\",\"idle_inhibitor\",\"custom/notifications\",\"custom/power\"]" '"$cfg"
 check bash -c 'jq -e ".layer == \"top\" and .position == \"top\" and .height == 30 and .\"margin-top\" == 8 and .\"margin-left\" == 8 and .\"margin-right\" == 8 and .reload_style_on_change == true" '"$cfg"
 # waybar: the FIRST definition wins across includes, so the skel file is thin and
 # names the local file before the shipped config
@@ -109,6 +109,9 @@ check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$
 echo active > "$pci/0000:01:00.0/power/runtime_status"
 # a warm style exists next to critical
 check grep -q '#custom-gpu.warm' $skel/waybar/style.css
+# power profiles: tuned-ppd speaks the PPD D-Bus API; glyph-only, profile in the tooltip, click cycles (module default)
+check bash -c 'jq -e ".\"power-profiles-daemon\" | .format == \"{icon}\" and .tooltip == true and (.\"tooltip-format\" | test(\"{profile}\")) and (.\"format-icons\" | has(\"performance\") and has(\"balanced\") and has(\"power-saver\"))" '"$cfg"
+check grep -q '#power-profiles-daemon.performance' $skel/waybar/style.css
 # notifications: swaync's own client feeds the bell (unread, do-not-disturb) and opens its panel
 check bash -c 'jq -e ".\"custom/notifications\" | .exec == \"swaync-client -swb\" and .\"return-type\" == \"json\" and .\"restart-interval\" > 0" '"$cfg"
 check bash -c 'jq -e ".\"custom/notifications\" | .\"on-click\" == \"swaync-client -t -sw\" and .\"on-click-right\" == \"swaync-client -d -sw\" and .\"on-click-middle\" == \"swaync-client -C -sw\"" '"$cfg"
