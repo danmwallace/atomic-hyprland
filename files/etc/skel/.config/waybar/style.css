@@ -60,7 +60,7 @@
 #battery.charging, #battery.plugged, #idle_inhibitor.activated, #custom-notifications.dnd, #bluetooth.connected, #custom-agent.running {
   color: @accent;
 }
-#battery.warning:not(.charging), #custom-claude.warning, #custom-agent.pending {
+#battery.warning:not(.charging), #custom-gpu.warm, #custom-claude.warning, #custom-agent.pending {
   color: @warning;
 }
 #battery.critical:not(.charging), #custom-gpu.critical, #custom-claude.critical, #pulseaudio.muted, #network.disconnected {

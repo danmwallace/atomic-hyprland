@@ -77,9 +77,9 @@ check grep -q '@define-color background {{ background_alt }};' files/usr/share/a
 # indicator scripts emit valid JSON with and without hardware (Review Focus 5)
 bin=$(mktemp -d); fakeproc=$(mktemp -d); mkdir -p "$fakeproc/driver/nvidia"; echo x > "$fakeproc/driver/nvidia/version"
 printf '#!/bin/sh\necho 71\n' > "$bin/nvidia-smi"; chmod +x "$bin/nvidia-smi"
-check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" '"$libexec"'/waybar/gpu | jq -e ".percentage == 71 and .class == \"normal\" and .text == \"󰢮\" and (.tooltip | test(\"gpu 71\"))"'
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" HWMON_ROOT="$(mktemp -d)" PCI_ROOT="$(mktemp -d)" '"$libexec"'/waybar/gpu | jq -e ".percentage == 71 and .class == \"warm\" and .text == \"󰢮\" and (.tooltip | test(\"gpu 71\"))"'
 printf '#!/bin/sh\necho 84\n' > "$bin/nvidia-smi"
-check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" '"$libexec"'/waybar/gpu | jq -e ".class == \"critical\" and .percentage == 84"'
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" HWMON_ROOT="$(mktemp -d)" PCI_ROOT="$(mktemp -d)" '"$libexec"'/waybar/gpu | jq -e ".class == \"critical\" and .percentage == 84"'
 # no card: the CPU path, still JSON (hwmon root overridable for the test)
 fakesys=$(mktemp -d); mkdir -p "$fakesys/hwmon0"; echo coretemp > "$fakesys/hwmon0/name"; echo 45000 > "$fakesys/hwmon0/temp1_input"
 check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e ".percentage == 45 and .class == \"normal\" and (.tooltip | test(\"cpu 45\"))"'
@@ -90,6 +90,25 @@ printf '#!/bin/sh\necho woke > %s/woke; echo 71\n' "$bin" > "$bin/nvidia-smi"; r
 check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e ".percentage == 45 and (.tooltip | test(\"cpu\"))" && ! test -e '"$bin"'/woke'
 echo active > "$pci/0000:01:00.0/power/runtime_status"
 check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e ".percentage == 71" && test -e '"$bin"'/woke'
+# CPU and GPU both in the tooltip; class from the hotter one; alt carries both numbers
+printf '#!/bin/sh\necho 71\n' > "$bin/nvidia-smi"
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"cpu 45 °C\")) and (.tooltip | test(\"gpu 71 °C\")) and .class == \"warm\" and .percentage == 71 and (.alt | test(\"45°\")) and (.alt | test(\"71°\"))"'
+# hot CPU, cool GPU: still critical
+hot=$(mktemp -d); mkdir -p "$hot/hwmon0"; echo coretemp > "$hot/hwmon0/name"; echo 86000 > "$hot/hwmon0/temp1_input"
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$hot"'" '"$libexec"'/waybar/gpu | jq -e ".class == \"critical\" and .percentage == 86"'
+# fans: labelled and unlabelled, 0 rpm is a real reading
+fans=$(mktemp -d); cp -r "$fakesys/hwmon0" "$fans/"; mkdir -p "$fans/hwmon1" "$fans/hwmon2"
+echo dell_smm > "$fans/hwmon1/name"; echo 2400 > "$fans/hwmon1/fan1_input"; echo "Processor Fan" > "$fans/hwmon1/fan1_label"
+echo alienware_wmi > "$fans/hwmon2/name"; echo 0 > "$fans/hwmon2/fan1_input"
+check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fans"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"Processor Fan 2400 rpm\")) and (.tooltip | test(\"fan1 0 rpm\"))"'
+# no fan hwmon (Framework): no rpm line at all
+check bash -c 'GPU_PROC_ROOT="$(mktemp -d)" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"rpm\")) | not"'
+# sleeping card: says so instead of hiding it
+echo suspended > "$pci/0000:01:00.0/power/runtime_status"
+check bash -c 'PATH="'"$bin"':$PATH" GPU_PROC_ROOT="'"$fakeproc"'" PCI_ROOT="'"$pci"'" HWMON_ROOT="'"$fakesys"'" '"$libexec"'/waybar/gpu | jq -e "(.tooltip | test(\"gpu asleep\")) and (.alt | test(\"71\") | not)"'
+echo active > "$pci/0000:01:00.0/power/runtime_status"
+# a warm style exists next to critical
+check grep -q '#custom-gpu.warm' $skel/waybar/style.css
 # notifications: swaync's own client feeds the bell (unread, do-not-disturb) and opens its panel
 check bash -c 'jq -e ".\"custom/notifications\" | .exec == \"swaync-client -swb\" and .\"return-type\" == \"json\" and .\"restart-interval\" > 0" '"$cfg"
 check bash -c 'jq -e ".\"custom/notifications\" | .\"on-click\" == \"swaync-client -t -sw\" and .\"on-click-right\" == \"swaync-client -d -sw\" and .\"on-click-middle\" == \"swaync-client -C -sw\"" '"$cfg"
