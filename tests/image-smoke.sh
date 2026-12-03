@@ -95,6 +95,9 @@ check bash -c '! grep -q local.jsonc /usr/share/atomic-hyprland/managed-files.tx
 check grep -qx .config/waybar/config /usr/share/atomic-hyprland/skel.retired
 # Launcher, power menu, lock screen, terminals, btop
 check rpm -q btop
+# Temperature tools for the second-screen terminal: sensors (fans + all hwmon), nvtop (GPU)
+check rpm -q lm_sensors nvtop
+check sensors -v
 check test -x /usr/bin/hypr-power
 check bash -c '! rpm -q wlogout'
 check test "$(readlink /etc/skel/.config/wofi/style.css)" = ../atomic-hyprland/current/theme/wofi.css

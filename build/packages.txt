@@ -95,6 +95,9 @@ SwayNotificationCenter
 libnotify
 # system monitor (themed through hypr-theme)
 btop
+# lm_sensors: sensors CLI incl. fan RPM; nvtop: GPU temp/load TUI
+lm_sensors
+nvtop
 
 # Look: icons, cursor, GTK/Qt theming plumbing, fonts, Flatpak overrides
 # GTK3 port of libadwaita's look; it reads the theme's named colours from gtk.css
