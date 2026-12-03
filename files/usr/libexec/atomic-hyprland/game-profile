@@ -1,0 +1,82 @@
+#!/usr/bin/bash
+# Switch tuned-ppd to the performance profile while a Steam game window is open.
+# Proton games on the Alienware throttle under "balanced" (the firmware platform
+# profile caps fans and power); "performance" is what they need. The first
+# steam_app_* window switches, the last one closing restores the earlier profile.
+# If Dan picked another profile mid-game, his choice stands and nothing is restored.
+# Events come from Hyprland's socket2; --stdin reads them from stdin (tests).
+# Turn it off: systemctl --user mask atomic-hyprland-game-profile.service
+set -uo pipefail
+
+bus=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile)
+
+get_profile() {
+    local out
+    out="$(busctl --system get-property "${bus[@]}" 2>/dev/null)" || return 1
+    out="${out#s \"}"; printf '%s\n' "${out%\"}"
+}
+
+set_profile() {
+    busctl --system set-property "${bus[@]}" s "$1" >/dev/null 2>&1
+}
+
+switch() {
+    if set_profile "$2"; then
+        logger -t game-profile "game-profile: $1 -> $2"
+    else
+        logger -t game-profile "game-profile: could not switch $1 -> $2"
+        return 1
+    fi
+}
+
+declare -A games=()
+saved=""
+
+handle() {
+    local line addr rest class cur
+    while IFS= read -r line; do
+        case "${line}" in
+            openwindow\>\>*)
+                rest="${line#openwindow>>}"
+                addr="${rest%%,*}"; rest="${rest#*,}"   # ADDR
+                rest="${rest#*,}"                       # WORKSPACE
+                class="${rest%%,*}"                     # CLASS (TITLE may hold commas)
+                [[ "${class}" =~ ^steam_app_[0-9]+$ ]] || continue
+                if (( ${#games[@]} == 0 )); then
+                    if cur="$(get_profile)"; then
+                        if [[ -n "${cur}" && "${cur}" != performance ]] && switch "${cur}" performance; then
+                            saved="${cur}"
+                        fi
+                    else
+                        logger -t game-profile "game-profile: power profiles unavailable"
+                    fi
+                fi
+                games["${addr}"]=1
+                ;;
+            closewindow\>\>*)
+                addr="${line#closewindow>>}"
+                [[ -n "${games[${addr}]+x}" ]] || continue
+                unset 'games[$addr]'
+                if (( ${#games[@]} == 0 )) && [[ -n "${saved}" ]]; then
+                    if cur="$(get_profile)" && [[ "${cur}" == performance ]]; then
+                        switch performance "${saved}"
+                    fi
+                    saved=""
+                fi
+                ;;
+        esac
+    done
+}
+
+if [[ "${1:-}" == --stdin ]]; then
+    handle
+    exit 0
+fi
+
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    echo "game-profile: HYPRLAND_INSTANCE_SIGNATURE is not set; is Hyprland running?" >&2
+    exit 1
+fi
+sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr/${HYPRLAND_INSTANCE_SIGNATURE}/.socket2.sock"
+# socat ends when Hyprland closes the socket; systemd restarts the unit.
+socat -U - "UNIX-CONNECT:${sock}" | handle

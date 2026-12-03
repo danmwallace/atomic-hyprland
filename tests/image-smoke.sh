@@ -77,6 +77,9 @@ for u in waybar swaync swaybg hypridle; do
     check test -L /etc/systemd/user/graphical-session.target.wants/$u.service
 done
 check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-battery.timer
+# Steam games switch tuned-ppd to performance while open (tests/test-game-profile.sh covers the logic)
+check test -x /usr/libexec/atomic-hyprland/game-profile
+check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-game-profile.service
 check test -f /etc/skel/.config/waybar/config.jsonc
 check bash -c '! test -e /etc/skel/.config/waybar/config'
 check jq -e . /etc/skel/.config/waybar/config.jsonc

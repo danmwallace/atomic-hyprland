@@ -1,0 +1,13 @@
+[Unit]
+Description=Switch to the performance power profile while a Steam game is open
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/libexec/atomic-hyprland/game-profile
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -79,3 +79,8 @@ The bar stays glyph-only by default. The icon carries CPU and GPU temperatures i
 - If the session crashes mid-game, the profile stays on performance. The bar icon makes that visible.
 - Games launched outside Steam (Lutris, Heroic) don't trigger the switch. Their window classes differ.
 - On battery, the switch still goes to performance.
+
+## Changes during planning
+
+- The listener runs as the systemd user unit `atomic-hyprland-game-profile.service`, bound to `graphical-session.target` like waybar and swaybg, instead of `hl.exec_cmd` in `autostart.lua`. `autostart.lua` is session plumbing only, and `tests/test-waybar.sh` keeps daemons out of it. To turn it off, run `systemctl --user mask atomic-hyprland-game-profile.service`.
+- Bar colours live in `files/etc/skel/.config/waybar/style.css` next to `#custom-gpu.critical`, not in `themed/waybar.css.tpl`.
