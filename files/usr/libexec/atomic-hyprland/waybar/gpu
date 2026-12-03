@@ -30,19 +30,22 @@ read_int() {
     v="$(cat "$1" 2>/dev/null)" && [[ "${v}" =~ ^[0-9]+$ ]] && printf '%s\n' "${v}"
 }
 
-cpu=""; gpu=""; gpu_asleep=0; fan_lines=()
+# Alienwares expose the same fans through alienware_wmi and dell_smm; alienware_wmi
+# wins (its max rpm is right), dell_smm is the fallback on other Dells.
+cpu=""; gpu=""; gpu_asleep=0; awmi_fans=(); smm_fans=()
 for d in "${hwmon_root}"/hwmon*; do
     [[ -f "${d}/name" ]] || continue
     case "$(cat "${d}/name")" in
         coretemp|k10temp|zenpower|cpu_thermal)
             if [[ -z "${cpu}" ]] && v="$(read_int "${d}/temp1_input")"; then cpu="$(( v / 1000 ))"; fi ;;
         dell_smm|alienware_wmi)
+            drv="$(cat "${d}/name")"
             for f in "${d}"/fan*_input; do
                 n="${f##*/}"; n="${n%_input}"
                 label="${n}"
                 [[ -f "${d}/${n}_label" ]] && label="$(cat "${d}/${n}_label")"
                 v="$(read_int "${f}")" || continue
-                fan_lines+=("${label} ${v} rpm")
+                if [[ "${drv}" == alienware_wmi ]]; then awmi_fans+=("${label} ${v} rpm"); else smm_fans+=("${label} ${v} rpm"); fi
             done ;;
     esac
 done
@@ -54,8 +57,10 @@ if [[ -e "${proc}/driver/nvidia/version" ]] && command -v nvidia-smi >/dev/null 
         gpu="$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ')"
     fi
 fi
+fan_lines=("${awmi_fans[@]}"); (( ${#fan_lines[@]} )) || fan_lines=("${smm_fans[@]}")
 [[ "${cpu}" =~ ^[0-9]+$ ]] || cpu=""
-[[ "${gpu}" =~ ^[0-9]+$ ]] || gpu=""
+# Driver 620+ reports tenths of a degree (52.75): round instead of dropping it.
+if [[ "${gpu}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then gpu="$(LC_ALL=C printf '%.0f' "${gpu}")"; else gpu=""; fi
 
 if [[ -z "${cpu}" && -z "${gpu}" ]]; then
     printf '{"text":"󰢮","tooltip":"temperature unavailable","class":"unknown","percentage":0,"alt":""}\n'
