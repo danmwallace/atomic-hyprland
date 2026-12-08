@@ -79,3 +79,11 @@ Dan picked 1.
 
 - The first boot after install is slow and silent while several GB download. A notification can come later.
 - AMD is unverified on real hardware. Charlie's machine may be the first test.
+
+## Changes during implementation
+
+- Checked live on hypr-test (2026-12-07, with a trimmed list because `/var` was nearly full):
+  - The groups resolve from the `flathub` remote without `CollectionID`.
+  - Apps Ansible already installed are "marked as already preinstalled" and skipped, not reinstalled.
+  - An uninstalled app stays gone.
+- Offline, `flatpak preinstall` logs "Failed to download optional summary index", prints "Nothing to do" and exits 0, so `Restart=on-failure` could never fire. Instead, `atomic-hyprland-flatpak-preinstall.timer` re-runs the service 15 minutes after boot and then hourly. When everything is in sync, a run skips without touching the network.
