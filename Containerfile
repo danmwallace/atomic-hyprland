@@ -15,24 +15,28 @@ ARG IMAGE_VERSION=dev
 # A fork changes this one line.
 ARG IMAGE_SOURCE=https://github.com/danmwallace/atomic-hyprland
 ARG CLAUDE_CODE_VERSION=2.1.337
-ARG TUIOS_VERSION=0.13.3
-# sha256 of tuios_${TUIOS_VERSION}_Linux_x86_64.tar.gz. Bump it by hand with
-# the version: take the line for that file from the release's checksums.txt.
+# Release-asset pins: each *_VERSION is the upstream release tag (with its v)
+# and the *_SHA256 line right below it is the sha256 of the exact asset the
+# build downloads. Renovate (github-release-attachments) bumps both in one PR:
+# it hashes the new release's asset, or reads it from the release's checksum
+# file, so the PR carries the new hash for review. Keep each pair on adjacent
+# lines; the Renovate regex and tests/test-build-pins.sh depend on it.
+# tuios: tuios_<version>_Linux_x86_64.tar.gz
+ARG TUIOS_VERSION=v0.13.3
 ARG TUIOS_SHA256=7bf679bf35c5585f4f4a21aa3f9e9a270c5143f19c6c0c15c851e4cb149e724c
 # JetBrainsMono, FiraCode and Terminus Nerd Font release tarballs (one version,
 # a sha256 each) from the release's SHA-256.txt. Bump the version and all three
-# hashes together.
+# hashes together, by hand: Renovate can carry only one hash per version, so it
+# waits for approval on the Dependency Dashboard instead of opening a PR.
 ARG NERD_FONT_VERSION=3.5.1
-# Orca (stablyai/orca) RPM and spotify_player (aome510/spotify-player) tarball;
-# sha256 of the exact release asset, checked against the upstream value before
-# pinning. Bump each hash by hand with its version (Renovate opens the PR).
-ARG ORCA_VERSION=1.4.265
+# Orca (stablyai/orca): orca-ide-<version>.x86_64.rpm
+ARG ORCA_VERSION=v1.4.265
 ARG ORCA_SHA256=54263c6d33dfb84bdc8b1e4b8a7b025c0ed1372fe098784f6d5d562c5c591318
-ARG SPOTIFY_PLAYER_VERSION=0.25.2
+# spotify_player (aome510/spotify-player): spotify_player-x86_64-unknown-linux-gnu.tar.gz
+ARG SPOTIFY_PLAYER_VERSION=v0.25.2
 ARG SPOTIFY_PLAYER_SHA256=08b572e0ec4b93418ade1d99703dbd0d2bdd14061babd36ea001153d749a1f4c
-# PowerShell (PowerShell/PowerShell) linux-x64 tarball; sha256 checked against
-# the release's hashes.sha256 before pinning, bumped by hand with the version.
-ARG POWERSHELL_VERSION=7.7.0
+# PowerShell (PowerShell/PowerShell): powershell-<version>-linux-x64.tar.gz
+ARG POWERSHELL_VERSION=v7.7.0
 ARG POWERSHELL_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
 ARG NERD_FONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
 ARG NERD_FONT_FIRACODE_SHA256=68e3bd6164864b8b514605bc34e3a87ac401c8c48682fcce6478c70263340207
