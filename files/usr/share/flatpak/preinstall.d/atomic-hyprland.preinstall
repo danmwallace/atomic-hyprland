@@ -1,0 +1,31 @@
+# Installed from Flathub at boot by atomic-hyprland-flatpak-preinstall.service, not baked in:
+# bootc copies /var only at install, so baked-in apps would never update.
+# Removing a group here uninstalls that app on every machine at its next boot.
+# A user who uninstalls an app keeps it uninstalled.
+
+[Flatpak Preinstall org.libreoffice.LibreOffice]
+Branch=stable
+
+[Flatpak Preinstall org.kde.okular]
+Branch=stable
+
+[Flatpak Preinstall org.mozilla.thunderbird_esr]
+Branch=stable
+
+[Flatpak Preinstall md.obsidian.Obsidian]
+Branch=stable
+
+[Flatpak Preinstall com.bitwarden.desktop]
+Branch=stable
+
+[Flatpak Preinstall com.spotify.Client]
+Branch=stable
+
+[Flatpak Preinstall dev.vencord.Vesktop]
+Branch=stable
+
+[Flatpak Preinstall org.gnome.Boxes]
+Branch=stable
+
+[Flatpak Preinstall com.valvesoftware.Steam]
+Branch=stable
