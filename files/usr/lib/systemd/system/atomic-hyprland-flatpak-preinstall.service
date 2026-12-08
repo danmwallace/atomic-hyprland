@@ -8,13 +8,12 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# Runs every boot: once in sync it only checks. The first run downloads several GB,
-# so there is no start timeout.
+# Runs every boot: once in sync it skips without touching the network.
+# The first run downloads several GB, so there is no start timeout.
 TimeoutStartSec=0
 ExecStart=/usr/bin/flatpak preinstall -y --noninteractive
-# An offline boot (or Wi-Fi not joined yet) fails; try again without a reboot.
-Restart=on-failure
-RestartSec=10min
+# Offline it prints "Nothing to do" and exits 0, so a Restart= would never fire;
+# atomic-hyprland-flatpak-preinstall.timer runs it again hourly instead.
 
 [Install]
 WantedBy=multi-user.target

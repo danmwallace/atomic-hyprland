@@ -1,0 +1,11 @@
+[Unit]
+Description=Re-run flatpak preinstall hourly (catches up after an offline boot)
+
+[Timer]
+# Offline, flatpak preinstall finds "Nothing to do" and succeeds, so the boot run
+# alone would wait for the next boot. When in sync a run skips without the network.
+OnBootSec=15min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target
