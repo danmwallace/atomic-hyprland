@@ -14,7 +14,9 @@ check() {
     fi
 }
 
+check grep -Eq '^ARG TUIOS_VERSION=v[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
 check grep -Eq '^ARG TUIOS_SHA256=[0-9a-f]{64}$' Containerfile
+check grep -q 'tuios_version="${tuios_version#v}"' build/10-packages.sh
 check grep -q '"${TUIOS_SHA256}"' Containerfile
 check grep -Fq 'echo "${tuios_sha256}  ${tuios_tar}" | sha256sum -c -' build/10-packages.sh
 check bash -c '! grep -q "checksums.txt\"" build/10-packages.sh'
@@ -42,17 +44,17 @@ check grep -q 'fc-cache' build/20-desktop.sh
 
 
 # Orca (stablyai/orca, MIT): upstream RPM, pinned by version and hash, relocated out of /opt
-check grep -Eq '^ARG ORCA_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
+check grep -Eq '^ARG ORCA_VERSION=v[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
 check grep -Eq '^ARG ORCA_SHA256=[0-9a-f]{64}$' Containerfile
 check grep -q 'releases/download/v${orca_version}/orca-ide-${orca_version}.x86_64.rpm' build/15-apps.sh
 check grep -Fq 'echo "${orca_sha256}  ${orca_rpm}" | sha256sum -c -' build/15-apps.sh
 check grep -q 'mv /opt/Orca /usr/lib/Orca' build/15-apps.sh
 # spotify_player (aome510/spotify-player, MIT): upstream tarball, pinned by version and hash
-check grep -Eq '^ARG SPOTIFY_PLAYER_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
+check grep -Eq '^ARG SPOTIFY_PLAYER_VERSION=v[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
 check grep -Eq '^ARG SPOTIFY_PLAYER_SHA256=[0-9a-f]{64}$' Containerfile
 check grep -Fq 'echo "${spotify_player_sha256}  ${sp_tar}" | sha256sum -c -' build/15-apps.sh
 # PowerShell (PowerShell/PowerShell, MIT): upstream tarball, pinned by version and hash, in /usr/lib
-check grep -Eq '^ARG POWERSHELL_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
+check grep -Eq '^ARG POWERSHELL_VERSION=v[0-9]+\.[0-9]+\.[0-9]+$' Containerfile
 check grep -Eq '^ARG POWERSHELL_SHA256=[0-9a-f]{64}$' Containerfile
 check grep -Fq 'echo "${powershell_sha256}  ${ps_tar}" | sha256sum -c -' build/15-apps.sh
 check grep -q 'tar -xzf "${work}/${ps_tar}" -C /usr/lib/powershell' build/15-apps.sh
@@ -61,9 +63,22 @@ check grep -q 'pkgs.tailscale.com/stable/fedora/tailscale.repo' build/15-apps.sh
 check grep -q 'tailscale-stable.enabled=0' build/90-cleanup.sh
 # no self-referential checksums (a hash fetched from the same release)
 check bash -c '! grep -qE "\.sha256\"|latest-linux.yml|checksums.txt" build/15-apps.sh'
-for m in ORCA_VERSION SPOTIFY_PLAYER_VERSION POWERSHELL_VERSION; do
-    check jq -e --arg m "$m" '.customManagers[] | select(.matchStrings[0] | test($m))' renovate.json
+# The build gets release tags (v1.2.3) and strips the v for the asset names
+for v in orca_version spotify_player_version powershell_version; do
+    check grep -q "${v}=\"\${${v}#v}\"" build/15-apps.sh
 done
+
+# Renovate bumps each version and its sha256 together: one regex captures the
+# tag and the hash on the next line, and github-release-attachments computes
+# the new release's hash, so a bump never ships a stale hash (PR #62 shipped
+# Orca 1.4.295 with 1.4.265's hash and failed sha256sum -c).
+for p in TUIOS ORCA SPOTIFY_PLAYER POWERSHELL; do
+    check jq -e --arg p "$p" '[.customManagers[] | select(.matchStrings[0] | startswith("ARG \($p)_VERSION=")) | select(.datasourceTemplate == "github-release-attachments" and (.matchStrings[0] | contains("(?<currentDigest>")) and (.matchStrings[0] | contains("\\nARG \($p)_SHA256=")) and (has("extractVersionTemplate") | not))] | length == 1' renovate.json
+    check grep -Pzq "\nARG ${p}_VERSION=v\\S+\nARG ${p}_SHA256=[0-9a-f]{64}\n" Containerfile
+done
+# Nerd Fonts has three hashes for one version, more than one regex digest can
+# carry: Renovate waits for Dashboard approval instead of opening a broken PR.
+check jq -e '[.packageRules[] | select((.matchDepNames // []) | index("ryanoasis/nerd-fonts")) | select(.dependencyDashboardApproval == true)] | length == 1' renovate.json
 
 # Every dnf install in the build fails when a repo can't be reached. dnf's
 # default skips an unreachable repo and carries on, so a COPR outage showed up

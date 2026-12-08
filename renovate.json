@@ -35,16 +35,15 @@
     },
     {
       "customType": "regex",
-      "description": "tuios release binary baked into the image",
+      "description": "tuios release binary pinned in the Containerfile: release tag and the asset's sha256 on the next line, bumped together (the datasource hashes the new release's asset)",
       "managerFilePatterns": [
         "/^Containerfile$/"
       ],
       "matchStrings": [
-        "ARG TUIOS_VERSION=(?<currentValue>\\S+)"
+        "ARG TUIOS_VERSION=(?<currentValue>v\\S+)\\nARG TUIOS_SHA256=(?<currentDigest>[a-f0-9]{64})"
       ],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "Gaurav-Gosain/tuios",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-release-attachments",
+      "depNameTemplate": "Gaurav-Gosain/tuios"
     },
     {
       "customType": "regex",
@@ -59,7 +58,7 @@
     },
     {
       "customType": "regex",
-      "description": "Nerd Fonts release (JetBrainsMono, FiraCode, Terminus) pinned in the Containerfile (each sha256 updated by hand in the same PR)",
+      "description": "Nerd Fonts release (JetBrainsMono, FiraCode, Terminus) pinned in the Containerfile; three sha256s for one version, updated by hand (Dependency Dashboard approval, see packageRules)",
       "managerFilePatterns": [
         "/^Containerfile$/"
       ],
@@ -72,42 +71,39 @@
     },
     {
       "customType": "regex",
-      "description": "stablyai/orca release pinned in the Containerfile (sha256 updated by hand in the same PR)",
+      "description": "stablyai/orca RPM pinned in the Containerfile: release tag and the asset's sha256 on the next line, bumped together (the datasource hashes the new release's asset)",
       "managerFilePatterns": [
         "/^Containerfile$/"
       ],
       "matchStrings": [
-        "ARG ORCA_VERSION=(?<currentValue>\\S+)"
+        "ARG ORCA_VERSION=(?<currentValue>v\\S+)\\nARG ORCA_SHA256=(?<currentDigest>[a-f0-9]{64})"
       ],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "stablyai/orca",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-release-attachments",
+      "depNameTemplate": "stablyai/orca"
     },
     {
       "customType": "regex",
-      "description": "aome510/spotify-player release pinned in the Containerfile (sha256 updated by hand in the same PR)",
+      "description": "aome510/spotify-player tarball pinned in the Containerfile: release tag and the asset's sha256 on the next line, bumped together (the datasource hashes the new release's asset)",
       "managerFilePatterns": [
         "/^Containerfile$/"
       ],
       "matchStrings": [
-        "ARG SPOTIFY_PLAYER_VERSION=(?<currentValue>\\S+)"
+        "ARG SPOTIFY_PLAYER_VERSION=(?<currentValue>v\\S+)\\nARG SPOTIFY_PLAYER_SHA256=(?<currentDigest>[a-f0-9]{64})"
       ],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "aome510/spotify-player",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-release-attachments",
+      "depNameTemplate": "aome510/spotify-player"
     },
     {
       "customType": "regex",
-      "description": "PowerShell/PowerShell release pinned in the Containerfile (sha256 updated by hand in the same PR)",
+      "description": "PowerShell/PowerShell linux-x64 tarball pinned in the Containerfile: release tag and the asset's sha256 on the next line, bumped together (the datasource hashes the new release's asset)",
       "managerFilePatterns": [
         "/^Containerfile$/"
       ],
       "matchStrings": [
-        "ARG POWERSHELL_VERSION=(?<currentValue>\\S+)"
+        "ARG POWERSHELL_VERSION=(?<currentValue>v\\S+)\\nARG POWERSHELL_SHA256=(?<currentDigest>[a-f0-9]{64})"
       ],
-      "datasourceTemplate": "github-releases",
-      "depNameTemplate": "PowerShell/PowerShell",
-      "extractVersionTemplate": "^v(?<version>.*)$"
+      "datasourceTemplate": "github-release-attachments",
+      "depNameTemplate": "PowerShell/PowerShell"
     },
     {
       "customType": "regex",
@@ -128,7 +124,10 @@
         "build/images.env"
       ],
       "groupName": "ublue base and akmods",
-      "pinDigests": true
+      "pinDigests": true,
+      "prBodyNotes": [
+        "Base and akmods must carry the same kernel (`ostree.linux` label); CI's `just check-kernel` is the verdict. If it fails, one image is ahead of the other: leave this PR open and unmerged. Renovate adds the lagging image's digest to this branch once ublue publishes it, and the check turns green."
+      ]
     },
     {
       "description": "Fedora version bumps (44 -> 45) are a human decision, not a bot's",
@@ -152,6 +151,13 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "Nerd Fonts pins three hashes (JetBrainsMono, FiraCode, Terminus) to one version, more than a regex manager's single digest can carry: no PR until approved on the Dependency Dashboard, then update the three NERD_FONT_*SHA256 lines from the release's SHA-256.txt in that PR",
+      "matchDepNames": [
+        "ryanoasis/nerd-fonts"
+      ],
+      "dependencyDashboardApproval": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 #!/usr/bin/bash
 set -euo pipefail
 claude_code_version="${1:?claude code version}"
-tuios_version="${2:?tuios version}"
+# a release tag (v1.2.3); the asset name uses the bare version
+tuios_version="${2:?tuios release tag}"
+tuios_version="${tuios_version#v}"
 tuios_sha256="${3:?tuios sha256}"
 
 # COPRs are enabled only for the build; 90-cleanup.sh disables them again.

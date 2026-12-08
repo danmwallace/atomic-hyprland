@@ -7,14 +7,19 @@
 #   PowerShell (PowerShell/PowerShell, MIT) upstream tarball, version + sha256
 #                                          (added 2026-11-18, for Exchange Online
 #                                          and Microsoft 365 admin)
-# Renovate proposes the version bumps; the hashes are updated by hand in the
-# same PR, so a replaced or tampered release asset fails the build.
+# Renovate bumps each version and its hash in one PR; the build checks the
+# asset against the hash pinned in the Containerfile, so a release asset
+# replaced after the bump fails the build.
 set -euo pipefail
-orca_version="${1:?orca version}"
+# Versions arrive as release tags (v1.2.3); the asset names use the bare version.
+orca_version="${1:?orca release tag}"
+orca_version="${orca_version#v}"
 orca_sha256="${2:?orca sha256}"
-spotify_player_version="${3:?spotify_player version}"
+spotify_player_version="${3:?spotify_player release tag}"
+spotify_player_version="${spotify_player_version#v}"
 spotify_player_sha256="${4:?spotify_player sha256}"
-powershell_version="${5:?powershell version}"
+powershell_version="${5:?powershell release tag}"
+powershell_version="${powershell_version#v}"
 powershell_sha256="${6:?powershell sha256}"
 
 work=/tmp/build/apps
