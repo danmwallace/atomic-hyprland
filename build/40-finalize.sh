@@ -5,6 +5,8 @@ source_repo="${2:?image source repo}"
 
 systemctl enable sddm.service
 systemctl enable ai-images-pull.service
+# Base Flatpaks from Flathub at boot (flatpak preinstall); see the unit.
+systemctl enable atomic-hyprland-flatpak-preinstall.service
 # Tailscale: the daemon runs everywhere; joining the tailnet (`tailscale up`) is per machine.
 systemctl enable tailscaled.service
 systemctl set-default graphical.target

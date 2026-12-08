@@ -1,0 +1,20 @@
+[Unit]
+Description=Install the image's base Flatpaks (flatpak preinstall)
+Documentation=man:flatpak-preinstall(1)
+# Fedora's flatpak package ships no unit that runs preinstall, so the image does.
+# The list is /usr/share/flatpak/preinstall.d/atomic-hyprland.preinstall.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Runs every boot: once in sync it only checks. The first run downloads several GB,
+# so there is no start timeout.
+TimeoutStartSec=0
+ExecStart=/usr/bin/flatpak preinstall -y --noninteractive
+# An offline boot (or Wi-Fi not joined yet) fails; try again without a reboot.
+Restart=on-failure
+RestartSec=10min
+
+[Install]
+WantedBy=multi-user.target

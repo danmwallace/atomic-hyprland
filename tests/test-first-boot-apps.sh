@@ -39,4 +39,16 @@ done
 check bash -c "! groups | grep -vEx '[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}'"
 check grep -qx '    bash tests/test-first-boot-apps.sh' justfile
 
+# Boot unit: after the network, never ahead of login; a multi-GB first run must not hit
+# the start timeout, and an offline boot retries without a reboot.
+u=files/usr/lib/systemd/system/atomic-hyprland-flatpak-preinstall.service
+for line in 'Wants=network-online.target' 'After=network-online.target' 'Type=oneshot' \
+    'ExecStart=/usr/bin/flatpak preinstall -y --noninteractive' 'TimeoutStartSec=0' \
+    'Restart=on-failure' 'RestartSec=10min' 'WantedBy=multi-user.target'; do
+    check grep -qx "$line" "$u"
+done
+check test -f "$u"
+check bash -c "! grep -q '^Before=' $u"
+check grep -qx 'systemctl enable atomic-hyprland-flatpak-preinstall.service' build/40-finalize.sh
+
 exit "$fail"

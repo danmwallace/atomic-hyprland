@@ -195,8 +195,8 @@ The image ships `ollama.service` (starts on first boot, models under
 `/var/lib/ollama`, loopback only). LiteLLM shipped alongside it until
 2026-11-07 and was dropped: it was heavy for what it did, and OpenRouter covers
 the hosted-model routing it was there for. Claude Code is in the image for
-every user. Firefox, LibreOffice and
-Thunderbird are Flatpaks installed by the same playbook.
+every user. LibreOffice, Thunderbird and the other base apps install from
+Flathub on first boot (see "Apps on first boot").
 
 Verified on hypr-test 2026-10-04: Ollama (CPU) with the two small models,
 Hermes agent and dashboard active under SELinux enforcing, five Flatpaks,
@@ -313,12 +313,30 @@ without the hardware: `hypr-test` has no GPU and runs the same image.
   akmods stage has an empty `FROM`. Use `just build`, which passes the pinned
   pair.
 
+## Apps on first boot
+
+The image lists nine base apps in
+`/usr/share/flatpak/preinstall.d/atomic-hyprland.preinstall`: LibreOffice,
+Okular, Thunderbird, Obsidian, Bitwarden, Spotify, Vesktop (Discord), Boxes and
+Steam. `atomic-hyprland-flatpak-preinstall.service` runs `flatpak preinstall`
+on every boot once the network is up, so they install from Flathub in the
+background after the first boot with a connection (several GB; login is not
+held up). Offline, the unit fails and retries every 10 minutes. They are not
+baked into the image: bootc copies `/var` only at install, so baked-in apps
+would never update.
+
+- **Opting out:** uninstall the app (`flatpak uninstall <id>`); preinstall
+  remembers and does not put it back.
+- **Removing an app from the list uninstalls it on every machine** at its next
+  boot, so trimming the list is a decision, not a tidy-up.
+- Machine-specific apps (Dan's work apps, Nod) stay in ansible-homelab-cfg.
+
 ## Steam and controllers
 
-Steam is not in the image. Hosts that want it get Flathub's
-`com.valvesoftware.Steam` from ansible-homelab-cfg (`desktop_flatpaks_extra`),
-which brings its own 32-bit NVIDIA libraries through the `GL32.nvidia-<ver>`
-extension, so the image stays `MULTILIB=0`.
+Steam comes from the first-boot list above (Flathub's
+`com.valvesoftware.Steam`). It brings its own 32-bit graphics libraries through
+Flatpak's GL extensions (`GL32.nvidia-<ver>` on NVIDIA, Mesa otherwise), so the
+image stays `MULTILIB=0`.
 
 - **Controller rules are in the image.** A Flatpak cannot install host udev
   rules, and Steam Input reads DualShock/DualSense, Switch Pro and Steam

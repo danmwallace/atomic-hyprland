@@ -1,8 +1,8 @@
 #!/usr/bin/bash
 set -euo pipefail
 
-# The ublue base ships Firefox as an RPM; on this image it is a Flatpak
-# (see the control repo's desktop_flatpaks), like Bluefin does.
+# The ublue base ships Firefox as an RPM; this image's browser is the chromium
+# RPM (build/packages.txt), so Firefox goes.
 dnf -y remove firefox firefox-langpacks
 dnf -y remove librsvg2-tools
 dnf -y copr disable atim/starship
