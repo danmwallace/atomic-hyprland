@@ -44,19 +44,24 @@ check grep -qx '    bash tests/test-first-boot-apps.sh' justfile
 u=files/usr/lib/systemd/system/atomic-hyprland-flatpak-preinstall.service
 for line in 'Wants=network-online.target' 'After=network-online.target' 'Type=oneshot' \
     'ExecStart=/usr/bin/flatpak preinstall -y --noninteractive' 'TimeoutStartSec=0' \
-    'WantedBy=multi-user.target'; do
+    'Before=flatpak-system-update.service'; do
     check grep -qx "$line" "$u"
 done
 check test -f "$u"
-check bash -c "! grep -q '^Before=' $u"
+# Only the timer starts it: enabled in a boot target, a multi-GB oneshot holds
+# multi-user.target and graphical.target until it finishes (review, 2026-12-09).
+check bash -c "! grep -q '^WantedBy=' $u"
+check bash -c "! grep -E '^(Before|RequiredBy)=' $u | grep -qE 'graphical|multi-user|sddm|display-manager'"
+check bash -c "! grep -qE '^RemainAfterExit=(yes|true)' $u"
 # Offline, preinstall prints "Nothing to do" and exits 0 (hypr-test, 2026-12-07), so a
 # Restart= never fires; an hourly timer catches up once the network is back.
 check bash -c "! grep -q '^Restart=' $u"
 t=files/usr/lib/systemd/system/atomic-hyprland-flatpak-preinstall.timer
 check test -f "$t"
-check grep -qx 'OnBootSec=15min' "$t"
+check grep -qx 'OnBootSec=2min' "$t"
 check grep -qx 'OnUnitActiveSec=1h' "$t"
 check grep -qx 'WantedBy=timers.target' "$t"
-check grep -qx 'systemctl enable atomic-hyprland-flatpak-preinstall.service atomic-hyprland-flatpak-preinstall.timer' build/40-finalize.sh
+check grep -qx 'systemctl enable atomic-hyprland-flatpak-preinstall.timer' build/40-finalize.sh
+check bash -c "! grep -q 'enable.*atomic-hyprland-flatpak-preinstall.service' build/40-finalize.sh"
 
 exit "$fail"

@@ -318,11 +318,12 @@ without the hardware: `hypr-test` has no GPU and runs the same image.
 The image lists nine base apps in
 `/usr/share/flatpak/preinstall.d/atomic-hyprland.preinstall`: LibreOffice,
 Okular, Thunderbird, Obsidian, Bitwarden, Spotify, Vesktop (Discord), Boxes and
-Steam. `atomic-hyprland-flatpak-preinstall.service` runs `flatpak preinstall`
-on every boot once the network is up, so they install from Flathub in the
-background after the first boot with a connection (several GB; login is not
-held up). A boot without network finds nothing to do; a timer runs it again
-hourly, so apps arrive within an hour of connecting. They are not
+Steam. `atomic-hyprland-flatpak-preinstall.timer` runs `flatpak preinstall`
+two minutes after boot and then hourly, so they install from Flathub in the
+background (several GB; nothing in the boot waits for it). A run without
+network finds nothing to do, so apps arrive within an hour of connecting.
+To start now: `sudo systemctl start atomic-hyprland-flatpak-preinstall.service`;
+to watch: `journalctl -fu atomic-hyprland-flatpak-preinstall.service`. They are not
 baked into the image: bootc copies `/var` only at install, so baked-in apps
 would never update.
 
