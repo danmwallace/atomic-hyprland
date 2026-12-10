@@ -30,8 +30,8 @@ ARG TUIOS_SHA256=7bf679bf35c5585f4f4a21aa3f9e9a270c5143f19c6c0c15c851e4cb149e724
 # waits for approval on the Dependency Dashboard instead of opening a PR.
 ARG NERD_FONT_VERSION=3.5.1
 # Orca (stablyai/orca): orca-ide-<version>.x86_64.rpm
-ARG ORCA_VERSION=v1.4.265
-ARG ORCA_SHA256=54263c6d33dfb84bdc8b1e4b8a7b025c0ed1372fe098784f6d5d562c5c591318
+ARG ORCA_VERSION=v1.4.302
+ARG ORCA_SHA256=c05bfc6254abeaf61905b6ddf0bbc8c28709f115c9ca9c1f3e5c158db024ecb5
 # spotify_player (aome510/spotify-player): spotify_player-x86_64-unknown-linux-gnu.tar.gz
 ARG SPOTIFY_PLAYER_VERSION=v0.25.2
 ARG SPOTIFY_PLAYER_SHA256=08b572e0ec4b93418ade1d99703dbd0d2bdd14061babd36ea001153d749a1f4c
