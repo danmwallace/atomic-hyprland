@@ -80,6 +80,11 @@ check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-b
 # Steam games switch tuned-ppd to performance while open (tests/test-game-profile.sh covers the logic)
 check test -x /usr/libexec/atomic-hyprland/game-profile
 check test -L /etc/systemd/user/graphical-session.target.wants/atomic-hyprland-game-profile.service
+# Base Flatpaks install at boot through flatpak preinstall (tests/test-first-boot-apps.sh pins the list)
+check test -f /usr/share/flatpak/preinstall.d/atomic-hyprland.preinstall
+check test "$(systemctl is-enabled atomic-hyprland-flatpak-preinstall.service 2>/dev/null)" = static
+check test "$(systemctl is-enabled atomic-hyprland-flatpak-preinstall.timer 2>/dev/null)" = enabled
+check flatpak preinstall --help
 check test -f /etc/skel/.config/waybar/config.jsonc
 check bash -c '! test -e /etc/skel/.config/waybar/config'
 check jq -e . /etc/skel/.config/waybar/config.jsonc

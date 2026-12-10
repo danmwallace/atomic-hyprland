@@ -36,6 +36,7 @@ test-host:
     bash tests/test-themes.sh
     bash tests/test-waybar.sh
     bash tests/test-game-profile.sh
+    bash tests/test-first-boot-apps.sh
     bash tests/test-skel-includes.sh
     bash tests/test-binds.sh
     bash tests/test-terminal.sh

@@ -1,0 +1,12 @@
+[Unit]
+Description=Run flatpak preinstall after boot and hourly
+
+[Timer]
+# The only thing that starts the service, so no boot target waits on the first
+# download. Hourly because an offline run finds "Nothing to do" and succeeds;
+# the next run after the network is back installs the apps.
+OnBootSec=2min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

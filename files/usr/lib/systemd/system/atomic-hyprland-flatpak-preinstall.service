@@ -1,0 +1,22 @@
+[Unit]
+Description=Install the image's base Flatpaks (flatpak preinstall)
+Documentation=man:flatpak-preinstall(1)
+# Fedora's flatpak package ships no unit that runs preinstall, so the image does.
+# The list is /usr/share/flatpak/preinstall.d/atomic-hyprland.preinstall.
+# Started only by atomic-hyprland-flatpak-preinstall.timer: enabled in a boot
+# target, this oneshot would hold multi-user.target and graphical.target for
+# the whole first download.
+After=network-online.target
+Wants=network-online.target
+# ublue's flatpak-system-update runs `flatpak uninstall --unused` 2-12 minutes
+# after boot; mid-install, a runtime whose app has not deployed yet looks
+# unused. A queued update waits for a running preinstall.
+Before=flatpak-system-update.service
+
+[Service]
+Type=oneshot
+# The first run downloads several GB.
+TimeoutStartSec=0
+ExecStart=/usr/bin/flatpak preinstall -y --noninteractive
+# Offline it prints "Nothing to do" and exits 0, so a Restart= would never fire;
+# the hourly timer catches up instead. No RemainAfterExit: the timer re-runs it.
