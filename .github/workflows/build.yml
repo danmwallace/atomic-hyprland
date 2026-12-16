@@ -47,13 +47,13 @@ jobs:
         continue-on-error: true
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
-          just-version: "1.57.0"
+          just-version: "1.59.0"
 
       - name: Install just (retry)
         if: steps.just.outcome == 'failure'
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
-          just-version: "1.57.0"
+          just-version: "1.59.0"
 
       - name: Lint CI files
         run: just lint-ci
