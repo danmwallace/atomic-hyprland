@@ -14,7 +14,7 @@ ARG IMAGE_VERSION=dev
 # The repo this image is built from: the OCI label and the agent's PR target.
 # A fork changes this one line.
 ARG IMAGE_SOURCE=https://github.com/danmwallace/atomic-hyprland
-ARG CLAUDE_CODE_VERSION=2.1.348
+ARG CLAUDE_CODE_VERSION=2.1.353
 # Release-asset pins: each *_VERSION is the upstream release tag (with its v)
 # and the *_SHA256 line right below it is the sha256 of the exact asset the
 # build downloads. Renovate (github-release-attachments) bumps both in one PR:
