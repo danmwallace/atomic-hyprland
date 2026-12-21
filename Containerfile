@@ -1,7 +1,9 @@
-# atomic-hyprland: Fedora 44 bootc image with Hyprland, built on Universal Blue base-main.
-ARG BASE_IMAGE=ghcr.io/ublue-os/base-main:44
+# atomic-hyprland: Fedora bootc image with Hyprland, built on Universal Blue base-main.
+# The Fedora version is the base's tag; build/images.env pins it by digest and
+# this default must name the same version (tests/test-build-pins.sh).
+ARG BASE_IMAGE=ghcr.io/ublue-os/base-main:45
 # No default: it must be the akmods build for the base's kernel. `just build`
-# passes the pinned pair from build/images.env.
+# passes build/resolve-akmods.sh's pick for the pinned base.
 ARG AKMODS_IMAGE
 
 # NVIDIA kmod, userspace driver and ublue's installer, for the bind mount below.
@@ -9,6 +11,9 @@ FROM ${AKMODS_IMAGE} AS akmods
 
 # The image itself. This must stay the last FROM.
 FROM ${BASE_IMAGE}
+
+# Re-declared so the label below can record which akmods image was used.
+ARG AKMODS_IMAGE
 
 ARG IMAGE_VERSION=dev
 # The repo this image is built from: the OCI label and the agent's PR target.
@@ -60,4 +65,5 @@ RUN /tmp/build/90-cleanup.sh
 
 LABEL org.opencontainers.image.title="atomic-hyprland" \
       org.opencontainers.image.source="${IMAGE_SOURCE}" \
-      org.opencontainers.image.version="${IMAGE_VERSION}"
+      org.opencontainers.image.version="${IMAGE_VERSION}" \
+      io.github.danmwallace.atomic-hyprland.akmods="${AKMODS_IMAGE}"

@@ -119,18 +119,18 @@
   ],
   "packageRules": [
     {
-      "description": "Base and akmods move together; one PR, one kernel-match verdict",
+      "description": "Base digest updates in images.env; akmods follows the base kernel at build time",
       "matchFileNames": [
         "build/images.env"
       ],
-      "groupName": "ublue base and akmods",
+      "groupName": "ublue base",
       "pinDigests": true,
       "prBodyNotes": [
-        "Base and akmods must carry the same kernel (`ostree.linux` label); CI's `just check-kernel` is the verdict. If it fails, one image is ahead of the other: leave this PR open and unmerged. Renovate adds the lagging image's digest to this branch once ublue publishes it, and the check turns green."
+        "The NVIDIA akmods image is picked for this base's kernel at build time (`build/resolve-akmods.sh`). If CI fails with `no akmods image for kernel ...`, ublue has not published that kernel's akmods yet: leave this PR open and re-run CI later."
       ]
     },
     {
-      "description": "Fedora version bumps (44 -> 45) are a human decision, not a bot's",
+      "description": "Fedora version bumps (45 -> 46) are a human decision, not a bot's",
       "matchFileNames": [
         "build/images.env"
       ],
@@ -142,10 +142,9 @@
       "enabled": false
     },
     {
-      "description": "Hold Fedora major versions (base-main 44 -> 45) in every file, including the Containerfile's ARG BASE_IMAGE default: a rebase is Dan's decision (2026-11-26). Digest updates within 44 still flow.",
+      "description": "Hold Fedora major versions (base-main 45 -> 46) in every file, including the Containerfile's ARG BASE_IMAGE default: a rebase is Dan's decision (2026-11-26). Digest updates within 45 still flow. Akmods is not a Renovate dependency: it is resolved from the base kernel per build (2026-12-20).",
       "matchPackageNames": [
-        "ghcr.io/ublue-os/base-main",
-        "ghcr.io/ublue-os/akmods-nvidia-open"
+        "ghcr.io/ublue-os/base-main"
       ],
       "matchUpdateTypes": [
         "major"

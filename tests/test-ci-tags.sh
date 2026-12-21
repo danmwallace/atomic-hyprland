@@ -35,9 +35,17 @@ expect_fail() {
 
 s=build/ci-tags.sh
 v=20261005-abc1234
-expect "push to main"                  $'44-20261005-abc1234\n44\nlatest' "$s" push             refs/heads/main      "$v"
-expect "nightly is main"               $'44-20261005-abc1234\n44\nlatest' "$s" schedule         refs/heads/main      "$v"
-expect "dispatch from main"            $'44-20261005-abc1234\n44\nlatest' "$s" workflow_dispatch refs/heads/main     "$v"
+# main gets <fedora>-<version>, <fedora>, stable, latest. The Fedora version is
+# the base image's tag (build/fedora-version.sh), 45 since the Fedora 45 move.
+f="$(build/fedora-version.sh)"
+expect "fedora version is 45"          "45"                                printf '%s' "$f"
+main="${f}-${v}"$'\n'"${f}"$'\nstable\nlatest'
+expect "push to main"                  "$main"                             "$s" push             refs/heads/main      "$v"
+expect "nightly is main"               "$main"                             "$s" schedule         refs/heads/main      "$v"
+expect "dispatch from main"            "$main"                             "$s" workflow_dispatch refs/heads/main     "$v"
+# The unique tag comes first: CI pushes and signs it before re-pointing the rest,
+# so stable/latest never name an unsigned digest.
+expect "unique tag first"              "${f}-${v}"                         bash -c '"$0" "$@" | head -1' "$s" push refs/heads/main "$v"
 expect "dispatch branch with slash"    "dev-dw-phase3"                     "$s" workflow_dispatch refs/heads/dw/phase3 "$v"
 expect "dispatch plain branch"         "dev-fix-waybar"                    "$s" workflow_dispatch refs/heads/fix-waybar "$v"
 expect "pull request prints nothing"   ""                                  "$s" pull_request     refs/pull/12/merge   "$v"

@@ -7,7 +7,7 @@ A bootc-built Fedora Hyprland desktop image. See docs/superpowers/specs/ for the
 ```bash
 just check-kernel   # base and akmods on the same kernel
 just lint-ci        # actionlint + renovate-config-validator via podman
-just build          # rootless podman build, tags :44 and :44-<date>-<sha>
+just build          # rootless podman build, tags :<fedora> and :<fedora>-<date>-<sha>
 just test           # test-host, then test-image
 just test-host      # host tests only (theme engine, palettes, bar, includes, pins, CI helpers); no image needed, CI runs them before the build
 just test-image     # NVIDIA build script, in-image smoke + dotfile sync (needs the built image)
@@ -15,14 +15,33 @@ just qcow2          # sudo; output/qcow2/disk.qcow2 for the srv01 VM
 ```
 
 Publishing happens only from CI: merge to `main` (or wait for the nightly) to
-publish `44`, `44-<date>-<sha>` and `latest`; run the workflow by hand from a
-branch (`gh workflow run build.yml --ref <branch>`) to publish a signed
-`dev-<branch>` tag you can `bootc switch` a test machine to.
+publish `<fedora>-<date>-<sha>`, `<fedora>`, `stable` and `latest`; run the
+workflow by hand from a branch (`gh workflow run build.yml --ref <branch>`) to
+publish a signed `dev-<branch>` tag you can `bootc switch` a test machine to.
+
+### Tags
+
+- `stable`: what machines follow. It names the newest main build whatever the
+  Fedora version, so a Fedora move needs no `bootc switch` on each machine.
+- `45`, `45-<date>-<sha>`: the current Fedora line and one exact build, for
+  pinning a machine or rolling back to a known build.
+- `44`: frozen at the last Fedora 44 build (2026-12); kept, never re-pointed.
+- `latest`: same digest as `stable`; kept for anything that already uses it.
+
+The Fedora version is the tag of the pinned base in `build/images.env`
+(`build/fedora-version.sh` reads it). The NVIDIA akmods image is not pinned
+there: `build/resolve-akmods.sh` reads the base's kernel (`ostree.linux`
+label) and picks `akmods-nvidia-open:main-<fedora>-<kernel>` by digest at
+build time, so the kmod always matches the kernel. That digest isn't reviewed
+in a pin, so the resolver refuses it unless it carries ublue's cosign signature
+(their published key, committed as `build/ublue-os.pub`). If ublue hasn't published
+that tag yet the build fails with "no akmods image for kernel …"; re-run
+later, or bump `BASE_IMAGE` if the tag was pruned.
 
 ## Phase 1 status (2026-10-03)
 
 - `hypr-test` VM on srv01 (192.168.70.14) boots the image: `bootc status` shows
-  `ghcr.io/danmwallace/atomic-hyprland:44`, cloud-init created `dwallace` with
+  the image (then published as `:44`), cloud-init created `dwallace` with
   `/usr/bin/elvish`, the dotfile sync unit ran, SDDM greeter is up on Xorg.
   Verified over SSH 2026-10-03. Graphical login: see the VM runbook.
 - Ollama arrived in Phase 2, signing in Phase 3, the NVIDIA driver in Phase 4,
@@ -240,10 +259,10 @@ never skips an approval card. Your `~/.claude/CLAUDE.md` is passed in. Design:
 `.github/workflows/build.yml` runs on push to `main`, nightly at 03:00 UTC,
 on pull requests (build and test only) and on manual dispatch. It calls the
 same `just` recipes as the local loop, then publishes in a fixed order: push
-the unique `44-<date>-<sha>` (or `dev-<branch>`) tag via `build/ci-push.sh`,
+the unique `<fedora>-<date>-<sha>` (or `dev-<branch>`) tag via `build/ci-push.sh`,
 sign that digest with cosign 3.1.3 in the legacy simple-signing format (the
-only one bootc, podman and skopeo verify), and only then re-point `44` and
-`latest` at the same digest. No release tag ever names an unsigned image. Runs
+only one bootc, podman and skopeo verify), and only then re-point `<fedora>`,
+`stable` and `latest` at the same digest. No release tag ever names an unsigned image. Runs
 on `main` are never cancelled mid-publish. A nightly publishes even when
 nothing changed: the date is in the version label and the stamp, and the
 runner has no layer cache, so every nightly is a new digest that machines
@@ -361,7 +380,7 @@ image stays `MULTILIB=0`.
 ## VM runbook
 
 ```bash
-just qcow2   # pulls the CI-published :44; merge to main first
+just qcow2   # pulls the CI-published :stable; merge to main first
 cd ~/Code/Infrastructure/tofu-homelab-cfg/libvirt-srv01
 tofu plan -out tfplan && tofu apply tfplan
 virt-viewer -c qemu+ssh://dwallace@10.10.99.4/system hypr-test
@@ -403,7 +422,7 @@ First graphical login needs a password: `ssh dwallace@192.168.70.14 sudo passwd 
    bootc-fetch-apply-updates.timer rpm-ostreed-automatic.timer` prints
    `enabled` then `disabled`.
 2. Positive: `cosign verify --new-bundle-format=false --key
-   /etc/pki/containers/atomic-hyprland.pub ghcr.io/danmwallace/atomic-hyprland:44`.
+   /etc/pki/containers/atomic-hyprland.pub ghcr.io/danmwallace/atomic-hyprland:stable`.
 3. Negative, read-only: `skopeo copy
    docker://ghcr.io/danmwallace/atomic-hyprland:44-20261004-7018d1e
    dir:/tmp/unsigned` must fail with a signature error (that tag predates
@@ -411,7 +430,7 @@ First graphical login needs a password: `ssh dwallace@192.168.70.14 sudo passwd 
 4. Negative, real path: `bootc switch
    ghcr.io/danmwallace/atomic-hyprland:44-20261004-7018d1e` must fail at the
    pull; `bootc status` unchanged. If it ever staged: `bootc switch
-   ghcr.io/danmwallace/atomic-hyprland:44`.
+   ghcr.io/danmwallace/atomic-hyprland:stable`.
 5. Rollback: `bootc rollback && systemctl reboot`; the Phase 2 image boots,
    `curl -s 127.0.0.1:11434/api/tags` answers; `bootc rollback && systemctl
    reboot` again returns to the signed image without a download.
@@ -448,7 +467,7 @@ inline.
    transport and policy as `bootc switch --enforce-container-sigpolicy`):
 
    ```bash
-   sudo rpm-ostree rebase --uninstall <pkg>... ostree-image-signed:docker://ghcr.io/danmwallace/atomic-hyprland:44
+   sudo rpm-ostree rebase --uninstall <pkg>... ostree-image-signed:docker://ghcr.io/danmwallace/atomic-hyprland:stable
    ```
 
    Caveat of that path: only bootc reads `/usr/lib/bootc/kargs.d`, so the
@@ -486,7 +505,7 @@ inline.
    force it:
 
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/danmwallace/atomic-hyprland:44
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/danmwallace/atomic-hyprland:stable
    sudo systemctl reboot
    ```
 

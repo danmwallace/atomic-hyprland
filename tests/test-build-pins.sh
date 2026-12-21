@@ -90,8 +90,42 @@ check test "$(grep -chE '^\s*dnf5? -y install' build/*.sh | paste -sd+ | bc)" -g
 
 # Fedora version bumps (base-main 44 -> 45) are Dan's decision, wherever the
 # tag appears: build/images.env and the Containerfile's ARG BASE_IMAGE default.
-for img in ghcr.io/ublue-os/base-main ghcr.io/ublue-os/akmods-nvidia-open; do
+for img in ghcr.io/ublue-os/base-main; do
     check jq -e --arg img "$img" '[.packageRules[] | select(((.matchPackageNames // []) | index($img)) and ((.matchUpdateTypes // []) | index("major")) and .enabled == false and (has("matchFileNames") | not))] | length > 0' renovate.json
 done
+
+# Fedora 45 move (2026-12-20): one Fedora version, read from images.env's base tag.
+f="$(build/fedora-version.sh)"
+# A build without `just` (plain podman build) gets the same Fedora as images.env.
+check grep -qx "ARG BASE_IMAGE=ghcr.io/ublue-os/base-main:${f}" Containerfile
+check bash -c '! grep -nE "Fedora [0-9]+ bootc image" Containerfile'
+# The resolved akmods reference travels into the image as a label, declared in
+# the final stage (an ARG before FROM is not visible after it).
+check bash -c 'awk "/^FROM \\\$\\{BASE_IMAGE\\}/{f=1} f && /^ARG AKMODS_IMAGE\$/{print; exit}" Containerfile | grep -q .'
+check grep -q 'io.github.danmwallace.atomic-hyprland.akmods="${AKMODS_IMAGE}"' Containerfile
+# just: the local tag is the Fedora version; build resolves akmods; test-image
+# checks the label from outside the image; qcow2/iso pull the published stable.
+check grep -qx 'tag     := `build/fedora-version.sh`' justfile
+check grep -qx 'channel := "stable"' justfile
+check grep -q 'akmods="$(build/resolve-akmods.sh)"' justfile
+check grep -q -- '--build-arg AKMODS_IMAGE="$akmods"' justfile
+check bash -c 'sed -n "/^test-image:/,/^\$/p" justfile | grep -q "io.github.danmwallace.atomic-hyprland.akmods"'
+check bash -c '[ "$(grep -c "podman pull {{image}}:{{channel}}" justfile)" -eq 2 ]'
+check bash -c '! grep -q "podman pull {{image}}:{{tag}}" justfile'
+check grep -q 'fedora-version.sh"' build/ci-tags.sh
+check grep -q 'fedora-version.sh"' build/ci-push.sh
+
+# Akmods is resolved per build (build/resolve-akmods.sh), so Renovate has no
+# akmods dependency left to manage and no rule should name it.
+check bash -c '! jq -e "[.packageRules[] | tostring | select(contains(\"akmods-nvidia-open\"))] | length > 0" renovate.json'
+# Installs and rebases follow :stable; :44 is the frozen Fedora 44 line.
+check bash -c '! grep -rEn "atomic-hyprland:44([^-0-9]|$)" README.md build/iso.toml tests/fixtures/'
+check grep -q 'atomic-hyprland:stable' README.md
+check grep -q 'atomic-hyprland:stable' build/iso.toml
+
+# Machines upgraded from Fedora 44 kept /var/log/tuned/tuned-ppd.log labelled
+# var_log_t; F45's confined tuned-ppd can only write tuned_log_t and fails at
+# boot. tmpfiles restores the context on every boot (found on hypr-test).
+check grep -qx 'Z /var/log/tuned - - - - -' files/usr/lib/tmpfiles.d/atomic-hyprland.conf
 
 exit "$fail"
