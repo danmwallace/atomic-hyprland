@@ -123,4 +123,9 @@ check bash -c '! grep -rEn "atomic-hyprland:44([^-0-9]|$)" README.md build/iso.t
 check grep -q 'atomic-hyprland:stable' README.md
 check grep -q 'atomic-hyprland:stable' build/iso.toml
 
+# Machines upgraded from Fedora 44 kept /var/log/tuned/tuned-ppd.log labelled
+# var_log_t; F45's confined tuned-ppd can only write tuned_log_t and fails at
+# boot. tmpfiles restores the context on every boot (found on hypr-test).
+check grep -qx 'Z /var/log/tuned - - - - -' files/usr/lib/tmpfiles.d/atomic-hyprland.conf
+
 exit "$fail"
