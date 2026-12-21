@@ -65,6 +65,15 @@ jobs:
       - name: Version
         run: echo "IMAGE_VERSION=$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
+      # Pinned: bootc, podman and rpm-ostree cannot read cosign 3's new bundle
+      # format yet; the sign recipe uses the legacy flags. Installed before the
+      # kernel check on every event: build/resolve-akmods.sh verifies ublue's
+      # signature on the akmods image it picks.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
       - name: Kernel match
         run: just check-kernel
 
@@ -105,14 +114,6 @@ jobs:
         env:
           FIRST: ${{ steps.tags.outputs.first }}
         run: build/ci-push.sh "$IMAGE" "$FIRST"
-
-      # Pinned: bootc, podman and rpm-ostree cannot read cosign 3's new bundle
-      # format yet; the sign recipe uses the legacy flags.
-      - name: Install cosign
-        if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        with:
-          cosign-release: v3.1.6
 
       - name: Sign
         if: github.event_name != 'pull_request'

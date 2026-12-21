@@ -32,7 +32,9 @@ The Fedora version is the tag of the pinned base in `build/images.env`
 (`build/fedora-version.sh` reads it). The NVIDIA akmods image is not pinned
 there: `build/resolve-akmods.sh` reads the base's kernel (`ostree.linux`
 label) and picks `akmods-nvidia-open:main-<fedora>-<kernel>` by digest at
-build time, so the kmod always matches the kernel. If ublue hasn't published
+build time, so the kmod always matches the kernel. That digest isn't reviewed
+in a pin, so the resolver refuses it unless it carries ublue's cosign signature
+(their published key, committed as `build/ublue-os.pub`). If ublue hasn't published
 that tag yet the build fails with "no akmods image for kernel …"; re-run
 later, or bump `BASE_IMAGE` if the tag was pruned.
 

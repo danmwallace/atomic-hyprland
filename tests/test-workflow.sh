@@ -37,8 +37,11 @@ check bash -c "step 'Login to ghcr' run | grep -q 'podman login ghcr.io'"
 check bash -c "step 'Login to ghcr' run | grep -q 'docker login ghcr.io'"
 # Order: push the unique tag, sign it, only then re-point 44 and latest, so no
 # release tag ever names an unsigned digest.
-check test "$(idx 'Push version tag')" -lt "$(idx 'Install cosign')"
-check test "$(idx 'Install cosign')" -lt "$(idx 'Sign')"
+check test "$(idx 'Push version tag')" -lt "$(idx 'Sign')"
+# cosign is installed before the kernel check: build/resolve-akmods.sh verifies
+# ublue's signature on the akmods digest, on every event including PRs.
+check test "$(idx 'Install cosign')" -lt "$(idx 'Kernel match')"
+check bash -c "! step 'Install cosign' if | grep -q ."
 check test "$(idx 'Sign')" -lt "$(idx 'Push release tags')"
 # Both push steps go through the script whose retry and digest checks are tested.
 check bash -c "step 'Push version tag' run | grep -q 'build/ci-push.sh'"
@@ -48,7 +51,7 @@ check bash -c "step 'Sign' run | grep -q 'just sign'"
 # A main run is never cancelled mid-publish; branch and PR runs are.
 check bash -c "top concurrency cancel-in-progress | grep -q \"github.ref != 'refs/heads/main'\""
 # Nothing publishes on pull requests.
-for s in 'Login to ghcr' 'Push version tag' 'Install cosign' 'Sign' 'Push release tags'; do
+for s in 'Login to ghcr' 'Push version tag' 'Sign' 'Push release tags'; do
     check bash -c "step '$s' if | grep -q \"github.event_name != 'pull_request'\""
 done
 

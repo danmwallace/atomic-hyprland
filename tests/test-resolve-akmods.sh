@@ -76,6 +76,16 @@ EOF
 chmod +x "$tmp/skopeo"
 export SKOPEO="$tmp/skopeo"
 
+# Stub cosign: logs its arguments; STUB_COSIGN=fail makes verification fail.
+cat > "$tmp/cosign" <<EOF
+#!/usr/bin/bash
+echo "\$*" >> "$tmp/cosign.log"
+[ "\${STUB_COSIGN:-}" = fail ] && { echo "no matching signatures" >&2; exit 1; }
+exit 0
+EOF
+chmod +x "$tmp/cosign"
+export COSIGN="$tmp/cosign"
+
 # Fedora version: from the BASE_IMAGE tag in build/images.env (or a given env file)
 expect "fedora version of the repo's images.env" 45 build/fedora-version.sh
 printf 'BASE_IMAGE=ghcr.io/ublue-os/base-main:46@sha256:%s\n' "$(printf 'c%.0s' {1..64})" > "$tmp/46.env"
@@ -100,6 +110,17 @@ printf '#!/usr/bin/bash\necho "connection refused" >&2\nexit 1\n' > "$tmp/skopeo
 expect_fail "an unreachable registry is an error, not a bad ref" \
     "ostree.linux" \
     env SKOPEO="$tmp/skopeo-down" build/resolve-akmods.sh "$base"
+
+# The resolved digest must carry ublue's signature (their published cosign key,
+# committed as build/ublue-os.pub); the resolver fails closed without it.
+: > "$tmp/cosign.log"
+env STUB_LABEL="$kernel" build/resolve-akmods.sh "$base" >/dev/null 2>&1
+check grep -q -- "verify --new-bundle-format=false --key $(pwd)/build/ublue-os.pub ghcr.io/ublue-os/akmods-nvidia-open@${digest}" "$tmp/cosign.log"
+expect_fail "an unsigned akmods digest is an error" \
+    "signature" \
+    env STUB_LABEL="$kernel" STUB_COSIGN=fail build/resolve-akmods.sh "$base"
+# The key is ublue's (github.com/ublue-os/akmods cosign.pub, same as ublue-os/main).
+check bash -c '[ "$(sha256sum build/ublue-os.pub | cut -d" " -f1)" = af78ecfda6eb21c35195af3739341715e9cfc3f2f5911dd9c10b0670547bf6e8 ]'
 
 # check-kernel defaults its akmods side to the resolver
 expect "check-kernel compares the base with the resolved akmods" \
