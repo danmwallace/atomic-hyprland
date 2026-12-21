@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Usage: ci-push.sh IMAGE TAG...
-# Pushes the local IMAGE:44 under each TAG with retries, then proves each tag
+# Pushes the local IMAGE:<fedora> (what `just build` tags) under each TAG with retries, then proves each tag
 # landed by comparing the registry's digest with the one podman reported.
 # A retry loop alone would swallow a final failure, and a bare inspect would
 # be satisfied by whatever the tag pointed at before; the comparison is what
@@ -10,11 +10,12 @@ set -euo pipefail
 image="${1:?image}"; shift
 [ $# -ge 1 ] || { echo "no tags to push" >&2; exit 1; }
 : "${CI_PUSH_RETRY_SLEEP:=10}"
+local_tag="$("$(dirname "${BASH_SOURCE[0]}")/fedora-version.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 for tag in "$@"; do
-    podman tag "${image}:44" "${image}:${tag}"
+    podman tag "${image}:${local_tag}" "${image}:${tag}"
     pushed=0
     for i in 1 2 3; do
         if podman push --digestfile "${tmp}/digest" "${image}:${tag}"; then

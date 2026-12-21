@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-img=ghcr.io/danmwallace/atomic-hyprland:44
+img=ghcr.io/danmwallace/atomic-hyprland:$(build/fedora-version.sh)
 fake="$(mktemp -d)"; trap 'rm -rf "$fake"' EXIT
 chmod 755 "$fake"
 mkdir -p "$fake/kmods" "$fake/ublue-os"

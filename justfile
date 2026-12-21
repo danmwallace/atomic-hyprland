@@ -2,16 +2,18 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 set dotenv-load := false
 
 image   := "ghcr.io/danmwallace/atomic-hyprland"
-tag     := "44"
+tag     := `build/fedora-version.sh`
+# What qcow2/iso pull from ghcr: the version-neutral tag machines follow.
+channel := "stable"
 # CI passes IMAGE_VERSION so the label, the tag and the stamp agree; locally it
 # is computed, with -dirty when the tree has uncommitted changes.
 version := env("IMAGE_VERSION", `date -u +%Y%m%d` + "-" + `git rev-parse --short HEAD` + `test -z "$(git status --porcelain)" || echo -dirty`)
 
 # Build the image locally (rootless podman). Every theme ships; hypr-theme picks one at runtime.
 build:
-    source build/images.env && podman build \
+    source build/images.env && akmods="$(build/resolve-akmods.sh)" && podman build \
         --build-arg BASE_IMAGE="$BASE_IMAGE" \
-        --build-arg AKMODS_IMAGE="$AKMODS_IMAGE" \
+        --build-arg AKMODS_IMAGE="$akmods" \
         --build-arg IMAGE_VERSION={{version}} \
         -t {{image}}:{{tag}} -t {{image}}:{{tag}}-{{version}} .
 
@@ -52,6 +54,8 @@ test-image:
         -e CLAUDE_CODE_VERSION="$(sed -n 's/^ARG CLAUDE_CODE_VERSION=//p' Containerfile)" \
         -v ./tests:/tests:ro,Z {{image}}:{{tag}} bash /tests/image-smoke.sh
     podman run --rm -v ./tests:/tests:ro,Z {{image}}:{{tag}} bash /tests/test-sync-dotfiles.sh
+    # Labels aren't visible inside the container, so this one is checked from here.
+    podman image inspect {{image}}:{{tag}} --format '{{{{index .Labels "io.github.danmwallace.atomic-hyprland.akmods"}}' | grep -q '@sha256:'
 
 # bootc's own lint, standalone
 lint:
@@ -78,12 +82,12 @@ sign tag=tag:
 # Build output/qcow2/disk.qcow2 from the pushed image (sudo)
 qcow2:
     mkdir -p output
-    sudo podman pull {{image}}:{{tag}}
+    sudo podman pull {{image}}:{{channel}}
     sudo podman run --rm -it --privileged --security-opt label=type:unconfined_t \
         -v ./output:/output \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
         quay.io/centos-bootc/bootc-image-builder:latest \
-        build --type qcow2 --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:{{tag}}
+        build --type qcow2 --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:{{channel}}
     ls -lh output/qcow2/disk.qcow2
 
 # Installer ISO for bare metal (output/bootiso/install.iso; write it to a USB
@@ -97,13 +101,13 @@ qcow2:
 # leaves rootful podman's bridge without DNS.
 iso:
     mkdir -p output
-    sudo podman pull {{image}}:{{tag}}
+    sudo podman pull {{image}}:{{channel}}
     sudo podman run --rm -it --privileged --net=host --security-opt label=type:unconfined_t \
         -v ./output:/output \
         -v ./build/iso.toml:/config.toml:ro \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
         quay.io/centos-bootc/bootc-image-builder:latest \
-        build --type anaconda-iso --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:{{tag}}
+        build --type anaconda-iso --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:{{channel}}
     bash tests/test-iso.sh output/bootiso/install.iso
     ls -lh output/bootiso/install.iso
 

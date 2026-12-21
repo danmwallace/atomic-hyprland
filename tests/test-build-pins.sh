@@ -94,4 +94,25 @@ for img in ghcr.io/ublue-os/base-main ghcr.io/ublue-os/akmods-nvidia-open; do
     check jq -e --arg img "$img" '[.packageRules[] | select(((.matchPackageNames // []) | index($img)) and ((.matchUpdateTypes // []) | index("major")) and .enabled == false and (has("matchFileNames") | not))] | length > 0' renovate.json
 done
 
+# Fedora 45 move (2026-12-20): one Fedora version, read from images.env's base tag.
+f="$(build/fedora-version.sh)"
+# A build without `just` (plain podman build) gets the same Fedora as images.env.
+check grep -qx "ARG BASE_IMAGE=ghcr.io/ublue-os/base-main:${f}" Containerfile
+check bash -c '! grep -nE "Fedora [0-9]+ bootc image" Containerfile'
+# The resolved akmods reference travels into the image as a label, declared in
+# the final stage (an ARG before FROM is not visible after it).
+check bash -c 'awk "/^FROM \\\$\\{BASE_IMAGE\\}/{f=1} f && /^ARG AKMODS_IMAGE\$/{print; exit}" Containerfile | grep -q .'
+check grep -q 'io.github.danmwallace.atomic-hyprland.akmods="${AKMODS_IMAGE}"' Containerfile
+# just: the local tag is the Fedora version; build resolves akmods; test-image
+# checks the label from outside the image; qcow2/iso pull the published stable.
+check grep -qx 'tag     := `build/fedora-version.sh`' justfile
+check grep -qx 'channel := "stable"' justfile
+check grep -q 'akmods="$(build/resolve-akmods.sh)"' justfile
+check grep -q -- '--build-arg AKMODS_IMAGE="$akmods"' justfile
+check bash -c 'sed -n "/^test-image:/,/^\$/p" justfile | grep -q "io.github.danmwallace.atomic-hyprland.akmods"'
+check bash -c '[ "$(grep -c "podman pull {{image}}:{{channel}}" justfile)" -eq 2 ]'
+check bash -c '! grep -q "podman pull {{image}}:{{tag}}" justfile'
+check grep -q 'fedora-version.sh"' build/ci-tags.sh
+check grep -q 'fedora-version.sh"' build/ci-push.sh
+
 exit "$fail"

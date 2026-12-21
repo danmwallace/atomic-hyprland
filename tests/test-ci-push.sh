@@ -20,7 +20,7 @@ cat > "$stubs/podman" <<'STUB'
 #!/usr/bin/bash
 # STUB_MODE: fail | ok | flaky (fails twice, then ok) | stale (ok, registry differs)
 case "$1" in
-    tag) exit 0 ;;
+    tag) echo "tag $2" >> "$STUB_LOG"; exit 0 ;;
     push)
         echo push >> "$STUB_LOG"
         n=$(grep -c push "$STUB_LOG")
@@ -59,6 +59,11 @@ attempts() { grep -c push "$stubs/log"; }
 inspects() { grep -c inspect "$stubs/log"; }
 export -f run
 export stubs
+
+# The source is the local IMAGE:<fedora> that `just build` tags, not a literal 44.
+run ok 45-x >/dev/null 2>&1
+check grep -qx "tag ghcr.io/example/img:$(build/fedora-version.sh)" "$stubs/log"
+check bash -c "! grep -q 'img:44\$' '$stubs/log'"
 
 check bash -c '! run fail 44-x >/dev/null 2>&1'
 check bash -c 'run fail 44-x 2>&1 | grep -q "failed after 3 attempts"'
