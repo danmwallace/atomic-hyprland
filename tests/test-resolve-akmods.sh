@@ -59,6 +59,7 @@ ref="\${@: -1}"
 case "\$ref" in
     docker://ghcr.io/ublue-os/akmods-nvidia-open:main-45-${kernel})
         [ "\${STUB_AKMODS:-}" = missing ] && { echo "manifest unknown" >&2; exit 1; }
+        [ "\${STUB_AKMODS:-}" = error ] && { echo "received unexpected HTTP status: 503 Service Unavailable" >&2; exit 1; }
         printf '{"Digest":"%s","Labels":{"ostree.linux":"%s"}}\n' "${digest}" "${kernel}" ;;
     docker://ghcr.io/ublue-os/akmods-nvidia-open@${digest})
         printf '{"Digest":"%s","Labels":{"ostree.linux":"%s"}}\n' "${digest}" "${kernel}" ;;
@@ -121,6 +122,18 @@ expect_fail "an unsigned akmods digest is an error" \
     env STUB_LABEL="$kernel" STUB_COSIGN=fail build/resolve-akmods.sh "$base"
 # The key is ublue's (github.com/ublue-os/akmods cosign.pub, same as ublue-os/main).
 check bash -c '[ "$(sha256sum build/ublue-os.pub | cut -d" " -f1)" = af78ecfda6eb21c35195af3739341715e9cfc3f2f5911dd9c10b0670547bf6e8 ]'
+
+# The tools' own errors reach the log, so an outage isn't misread as a missing
+# or unsigned image (final review, 2026-12-20).
+expect_fail "cosign's own error is shown" \
+    "no matching signatures" \
+    env STUB_LABEL="$kernel" STUB_COSIGN=fail build/resolve-akmods.sh "$base"
+expect_fail "a registry error on the akmods lookup is shown" \
+    "503 Service Unavailable" \
+    env STUB_LABEL="$kernel" STUB_AKMODS=error build/resolve-akmods.sh "$base"
+expect_fail "a registry error on the base lookup is shown" \
+    "connection refused" \
+    env SKOPEO="$tmp/skopeo-down" build/resolve-akmods.sh "$base"
 
 # check-kernel defaults its akmods side to the resolver
 expect "check-kernel compares the base with the resolved akmods" \
