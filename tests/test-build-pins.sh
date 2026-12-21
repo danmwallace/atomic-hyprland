@@ -90,7 +90,7 @@ check test "$(grep -chE '^\s*dnf5? -y install' build/*.sh | paste -sd+ | bc)" -g
 
 # Fedora version bumps (base-main 44 -> 45) are Dan's decision, wherever the
 # tag appears: build/images.env and the Containerfile's ARG BASE_IMAGE default.
-for img in ghcr.io/ublue-os/base-main ghcr.io/ublue-os/akmods-nvidia-open; do
+for img in ghcr.io/ublue-os/base-main; do
     check jq -e --arg img "$img" '[.packageRules[] | select(((.matchPackageNames // []) | index($img)) and ((.matchUpdateTypes // []) | index("major")) and .enabled == false and (has("matchFileNames") | not))] | length > 0' renovate.json
 done
 
@@ -114,5 +114,13 @@ check bash -c '[ "$(grep -c "podman pull {{image}}:{{channel}}" justfile)" -eq 2
 check bash -c '! grep -q "podman pull {{image}}:{{tag}}" justfile'
 check grep -q 'fedora-version.sh"' build/ci-tags.sh
 check grep -q 'fedora-version.sh"' build/ci-push.sh
+
+# Akmods is resolved per build (build/resolve-akmods.sh), so Renovate has no
+# akmods dependency left to manage and no rule should name it.
+check bash -c '! jq -e "[.packageRules[] | tostring | select(contains(\"akmods-nvidia-open\"))] | length > 0" renovate.json'
+# Installs and rebases follow :stable; :44 is the frozen Fedora 44 line.
+check bash -c '! grep -rEn "atomic-hyprland:44([^-0-9]|$)" README.md build/iso.toml tests/fixtures/'
+check grep -q 'atomic-hyprland:stable' README.md
+check grep -q 'atomic-hyprland:stable' build/iso.toml
 
 exit "$fail"

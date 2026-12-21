@@ -9,7 +9,7 @@ fail=0
 check() { if "$@" >/dev/null 2>&1; then echo "ok    $*"; else echo "FAIL  $*"; fail=1; fi; }
 
 cfg=build/iso.toml
-signed='bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/danmwallace/atomic-hyprland:44'
+signed='bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/danmwallace/atomic-hyprland:stable'
 check test -f "$cfg"
 check grep -qx '\[customizations.installer.kickstart\]' "$cfg"
 check grep -qF "$signed" "$cfg"
