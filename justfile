@@ -23,6 +23,7 @@ test: test-host test-image
 test-host:
     bash tests/test-ci-tags.sh
     bash tests/test-build-pins.sh
+    bash tests/test-resolve-akmods.sh
     bash tests/test-ci-push.sh
     bash tests/test-openrgb-hook.sh
     bash tests/test-helix-hook.sh

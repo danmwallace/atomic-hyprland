@@ -1,14 +1,16 @@
 #!/usr/bin/bash
 # Fail unless the base image and the NVIDIA akmods image were built for the
 # same kernel. Both ublue images carry the kernel in the ostree.linux label.
-# Usage: check-kernel-match.sh [BASE_IMAGE] [AKMODS_IMAGE]  (defaults: build/images.env)
+# Usage: check-kernel-match.sh [BASE_IMAGE] [AKMODS_IMAGE]
+# Defaults: BASE_IMAGE from build/images.env; AKMODS_IMAGE from resolve-akmods.sh,
+# so this guards the resolver too. SKOPEO overrides the skopeo binary (tests).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=images.env
 source "${here}/images.env"
 base="${1:-${BASE_IMAGE}}"
-akmods="${2:-${AKMODS_IMAGE}}"
+akmods="${2:-$("${here}/resolve-akmods.sh" "${base}")}"
 
 # skopeo refuses "name:tag@sha256:..." (podman/buildah accept it); drop the tag.
 skopeo_ref() {
@@ -16,7 +18,7 @@ skopeo_ref() {
 }
 
 kernel_of() {
-    skopeo inspect --no-tags "docker://$(skopeo_ref "$1")" | jq -r '.Labels["ostree.linux"] // empty'
+    "${SKOPEO:-skopeo}" inspect --no-tags "docker://$(skopeo_ref "$1")" | jq -r '.Labels["ostree.linux"] // empty'
 }
 
 base_kernel="$(kernel_of "${base}")"
