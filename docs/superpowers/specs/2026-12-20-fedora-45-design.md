@@ -88,7 +88,7 @@ Dan picked 2.
    - `ci-tags.sh` printing the four main tags in order;
    - `images.env` no longer carrying an akmods digest.
 
-   `image-smoke.sh` keeps its NVIDIA and kernel checks, and gains one: the akmods label is present.
+   `image-smoke.sh` keeps its NVIDIA and kernel checks. The akmods label is checked from outside the image (`just test-image`, `podman image inspect`), because labels are not visible inside the container.
 7. **Rollout.**
    1. Push the branch and run the workflow by hand on it, which publishes `dev-feat-fedora-45`.
    2. On hypr-test, `bootc switch` to the dev tag and check: boot, Hyprland, the first-boot Flatpak service, and `bootc status`.
