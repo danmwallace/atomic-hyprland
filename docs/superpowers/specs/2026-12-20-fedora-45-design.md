@@ -117,3 +117,10 @@ Dan picked 2.
 
 - Fedora 45 may change defaults the image relies on (portal, SDDM, PipeWire or GTK theme packages). The smoke tests and the hypr-test boot are where this shows up.
 - A nightly can now fail with "no akmods for kernel X yet" when ublue publishes a base before its akmods. That's expected and self-heals on a later nightly, but it is a new kind of red build.
+
+## Changes during implementation
+
+- **Akmods signature check (2026-12-20).** An automated security review pointed out that resolving akmods at build time drops the reviewed digest pin. `build/resolve-akmods.sh` now verifies ublue's cosign signature on the digest it picks (legacy format, ublue's published key committed as `build/ublue-os.pub`) and fails closed. CI installs cosign before the kernel check on every event.
+- **Build packages.** No Fedora 45 package fallout: the first build passed every smoke test unchanged.
+- **tuned-ppd (2026-12-20).** On hypr-test's first F45 boot, `tuned-ppd.service` failed with EACCES on `/var/log/tuned/tuned-ppd.log`. The file was created under F44 with the label `var_log_t`; F45's policy expects `tuned_log_t`. Fix: a tmpfiles `Z /var/log/tuned` line restores the context at boot. This affects every machine upgraded from F44.
+- **Hermes (host, not image).** Venvs built by the Ansible `hermes_native` role point at `/usr/bin/python3.14`, which F45 replaces with 3.15, so `hermes-agent` and `hermes-dashboard` fail to exec. Rerun the role after a machine's switch. It runs on hypr-test and frmwrk, not the Alienware.
