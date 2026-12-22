@@ -274,6 +274,7 @@ check bash -c 'tuios --version 2>&1 | grep -Eq "[0-9]+\.[0-9]+\.[0-9]+"'
 check test -f /usr/share/licenses/tuios/LICENSE
 check bash -c '! grep -q "custom/updates" /usr/share/atomic-hyprland/waybar/config.jsonc'
 check grep -qx 'Hidden=true' /etc/xdg/autostart/nvidia-settings-load.desktop
+check grep -qx 'ConditionPathIsReadWrite=/boot' /usr/lib/systemd/user/grub-boot-success.service.d/10-atomic-hyprland.conf
 # Steam Input udev rules (Fedora's steam-devices): the Steam Flatpak reads DualSense,
 # Switch Pro and Steam Controllers through hidraw and cannot ship these rules itself.
 check rpm -q steam-devices

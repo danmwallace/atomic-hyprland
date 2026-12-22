@@ -137,4 +137,12 @@ check bash -c "! grep -q '^\[Install\]' $q"
 check grep -q 'Wants=.*ai-images-pull.service' "$q"
 check bash -c '! grep -q "enable ai-images-pull" build/40-finalize.sh'
 
+# bootc installs from the qcow2/ISO mount /boot read-only, so grub2's
+# per-login grub-boot-success (it writes boot_success to grubenv) fails at
+# every login there. Skip it on a read-only /boot; Anaconda installs (rw
+# /boot) keep it.
+d=files/usr/lib/systemd/user/grub-boot-success.service.d/10-atomic-hyprland.conf
+check grep -qx '\[Unit\]' "$d"
+check grep -qx 'ConditionPathIsReadWrite=/boot' "$d"
+
 exit "$fail"
