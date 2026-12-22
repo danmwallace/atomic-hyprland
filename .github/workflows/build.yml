@@ -1,4 +1,5 @@
-# Builds, tests and (off pull requests) publishes and signs the image.
+# Builds, tests and (off pull requests) publishes and signs the image. main
+# builds publish testing; promote.yml moves stable weekly.
 # Every step calls a just recipe so a CI failure reproduces locally.
 name: build
 
@@ -62,8 +63,10 @@ jobs:
       - name: Host tests
         run: just test-host
 
+      # UTC date and time, so a nightly after a same-day merge gets its own
+      # dated tag and each dated tag names exactly one build.
       - name: Version
-        run: echo "IMAGE_VERSION=$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+        run: echo "IMAGE_VERSION=$(date -u +%Y%m%d-%H%M)-$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
       # Pinned: bootc, podman and rpm-ostree cannot read cosign 3's new bundle
       # format yet; the sign recipe uses the legacy flags. Installed before the
@@ -83,8 +86,9 @@ jobs:
       - name: Test
         run: just test-image
 
-      # first = the unique tag (<fedora>-<version> or dev-<branch>), rest = <fedora> stable latest
-      # on main, empty elsewhere.
+      # first = the unique tag (<fedora>-<version> or dev-<branch>), rest = testing
+      # on main, empty elsewhere. stable, latest and <fedora> are moved only by
+      # promote.yml.
       - name: Tags
         id: tags
         if: github.event_name != 'pull_request'
@@ -105,10 +109,10 @@ jobs:
           echo "${{ github.token }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Push the unique tag first and sign it; <fedora>, stable and latest are re-pointed
-      # only after the signature exists, so no release tag ever names an
-      # unsigned digest. Re-tagging the same manifest keeps the digest, so the
-      # one signature covers all of them.
+      # Push the unique tag first and sign it; testing is re-pointed only after
+      # the signature exists, so no channel tag ever names an unsigned digest.
+      # Re-tagging the same manifest keeps the digest, so the one signature
+      # covers both, and later stable when promote.yml moves it there.
       - name: Push version tag
         if: github.event_name != 'pull_request'
         env:

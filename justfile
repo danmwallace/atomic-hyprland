@@ -7,7 +7,7 @@ tag     := `build/fedora-version.sh`
 channel := "stable"
 # CI passes IMAGE_VERSION so the label, the tag and the stamp agree; locally it
 # is computed, with -dirty when the tree has uncommitted changes.
-version := env("IMAGE_VERSION", `date -u +%Y%m%d` + "-" + `git rev-parse --short HEAD` + `test -z "$(git status --porcelain)" || echo -dirty`)
+version := env("IMAGE_VERSION", `date -u +%Y%m%d-%H%M` + "-" + `git rev-parse --short HEAD` + `test -z "$(git status --porcelain)" || echo -dirty`)
 
 # Build the image locally (rootless podman). Every theme ships; hypr-theme picks one at runtime.
 build:

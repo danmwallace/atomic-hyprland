@@ -13,9 +13,9 @@ check() {
 }
 
 # CI sets IMAGE_VERSION; the justfile must use it verbatim.
-check test "$(IMAGE_VERSION=20261005-abc1234 just --evaluate version)" = 20261005-abc1234
-# Locally the computed version still has the date-sha shape.
-check bash -c 'just --evaluate version | grep -Eq "^[0-9]{8}-[0-9a-f]{7,}(-dirty)?$"'
+check test "$(IMAGE_VERSION=20261005-0300-abc1234 just --evaluate version)" = 20261005-0300-abc1234
+# Locally the computed version has the same date-time-sha shape as CI.
+check bash -c 'just --evaluate version | grep -Eq "^[0-9]{8}-[0-9]{4}-[0-9a-f]{7,}(-dirty)?$"'
 # CI is the only publisher.
 check bash -c '! just --summary | grep -qw push'
 check bash -c 'just --summary | grep -qw sign'

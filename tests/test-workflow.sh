@@ -73,6 +73,9 @@ sys.exit(0 if env.get("COSIGN_PASSWORD") == "" else 1)' "$wf"
 check bash -c "step 'Host tests' run | grep -qx 'just test-host'"
 check test "$(idx 'Host tests')" -lt "$(idx 'Build')"
 check bash -c "step 'Test' run | grep -qx 'just test-image'"
+# The version carries the UTC time, so a nightly after a same-day merge gets
+# its own dated tag.
+check bash -c "step 'Version' run | grep -q 'date -u +%Y%m%d-%H%M'"
 # ci-tags.sh failing (a dispatch on a tag) must fail the Tags step; a process
 # substitution would swallow its exit status.
 check bash -c "! step 'Tags' run | grep -q '< <(build/ci-tags.sh'"
