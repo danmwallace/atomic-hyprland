@@ -4,6 +4,7 @@ import os
 import subprocess
 import unittest
 from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 from unittest import mock
 
@@ -13,7 +14,11 @@ HELPER = Path(__file__).resolve().parents[2] / "files/usr/libexec/atomic-hyprlan
 
 
 def load():
-    return SourceFileLoader("agent_root", str(HELPER)).load_module()
+    # load_module() is gone in Python 3.15; exec_module() works on every version.
+    loader = SourceFileLoader("agent_root", str(HELPER))
+    mod = module_from_spec(spec_from_loader("agent_root", loader))
+    loader.exec_module(mod)
+    return mod
 
 
 class AgentRootTest(unittest.TestCase):
