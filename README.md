@@ -2,6 +2,65 @@
 
 A bootc-built Fedora Hyprland desktop image. See docs/superpowers/specs/ for the design.
 
+## Try it on your own machine
+
+A personal project, shared for fun: Dan's Hyprland desktop, built on
+Fedora and [Universal Blue](https://universal-blue.org/)'s `base-main` image.
+It is not an official Fedora or Universal Blue product, and nobody supports
+it but Dan.
+
+**What you're trusting.** Every image is built in this repo's GitHub
+Actions and signed with Dan's cosign key; the public half is
+[`cosign.pub`](cosign.pub), and the image refuses updates of itself that
+aren't signed with it. `stable` only ever moves to a build that has already
+run for a week on Dan's own `testing` machines (see Promotion below). Updates
+download in the background and apply at the next reboot.
+
+**What you get.** Hyprland with a theme engine, the NVIDIA driver (inert on
+machines without an NVIDIA card), Steam controller rules, and a set of
+Flatpak apps installed on first boot. Monitor layouts for Dan's displays are
+built in; any other display gets a generic fallback, and
+`~/.config/hypr/local.lua` is yours for overrides.
+
+**Switching from Fedora Atomic** (Silverblue, Kinoite, Bluefin, Bazzite, …).
+Your home folder and Flatpaks stay; the previous system stays in the boot
+menu as a rollback.
+
+1. Check: `rpm-ostree status` shows no `LayeredPackages` (if it does,
+   `rpm-ostree reset` and reboot first), and `/boot` has about 700 MB free.
+   With Secure Boot on and an NVIDIA card, the driver only loads if
+   Universal Blue's key is enrolled (it is on Bluefin and Bazzite); otherwise
+   you get a working desktop on software rendering.
+2. Trust the key, so the very first download is verified too. From a clone
+   of this repo:
+
+   ```bash
+   sudo install -m 0644 cosign.pub /etc/pki/containers/atomic-hyprland.pub
+   sudo install -m 0644 files/etc/containers/registries.d/atomic-hyprland.yaml /etc/containers/registries.d/
+   sudo cp /etc/containers/policy.json /etc/containers/policy.json.orig
+   sudo jq '.transports.docker["ghcr.io/danmwallace/atomic-hyprland"] = [{"type":"sigstoreSigned","keyPaths":["/etc/pki/containers/atomic-hyprland.pub"],"signedIdentity":{"type":"matchRepository"}}]' \
+       /etc/containers/policy.json.orig | sudo tee /etc/containers/policy.json >/dev/null
+   ```
+
+3. Switch and reboot:
+
+   ```bash
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/danmwallace/atomic-hyprland:stable
+   sudo systemctl reboot
+   ```
+
+4. Log in through SDDM with the Hyprland session. At each login the image
+   writes its own config files into `~/.config` (Hyprland, Waybar and the
+   rest; the list is in "Who owns which file in your home" below), replacing
+   yours, so back up an existing Hyprland setup first.
+
+**Going back.** Pick the old system in the boot menu, or `sudo bootc
+rollback` and reboot. To return for good, `bootc switch` to your old image
+(for example `ghcr.io/ublue-os/bazzite:stable`).
+
+There is no installer ISO for a blank machine yet: install any Fedora Atomic
+edition first, then switch.
+
 ## Local loop
 
 ```bash
