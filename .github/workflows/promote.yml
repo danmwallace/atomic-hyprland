@@ -1,0 +1,59 @@
+# Promotes a testing build to stable once a week: re-points <fedora>, latest
+# and stable at the newest signed main build dated at least 7 days ago, never
+# backwards. Nothing is built; tags are copied by digest, so the build's own
+# signature covers them. build/promote.sh does the work and has the rules.
+#
+# Hold:     gh variable set PROMOTE_HOLD --body "<reason>"
+# Resume:   gh variable delete PROMOTE_HOLD (after a rollback, promote the
+#           fixed build by hand first: the weekly rule may still pick the bad one)
+# By hand:  gh workflow run promote.yml -f tag=45-YYYYMMDD-HHMM-<sha>
+#           (ignores the hold; moving stable back to an older build needs it)
+name: promote
+
+on:
+  schedule:
+    # Tuesday 10:00 UTC, after the 03:00 nightly.
+    - cron: "0 10 * * 2"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Dated tag to promote now (empty: the weekly rule)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+# A cancel part-way through would leave latest and stable on different builds.
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/danmwallace/atomic-hyprland
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same pin as build.yml: verifies the legacy-format signature it wrote.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+
+      # podman's credentials for skopeo, docker's for cosign, as in build.yml.
+      - name: Login to ghcr
+        run: |
+          echo "${{ github.token }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Promote
+        env:
+          TAG: ${{ inputs.tag }}
+          PROMOTE_HOLD: ${{ vars.PROMOTE_HOLD }}
+        run: build/promote.sh "$IMAGE" "$TAG"

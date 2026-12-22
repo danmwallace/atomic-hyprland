@@ -3,11 +3,12 @@ set dotenv-load := false
 
 image   := "ghcr.io/danmwallace/atomic-hyprland"
 tag     := `build/fedora-version.sh`
-# What qcow2/iso pull from ghcr: the version-neutral tag machines follow.
+# What iso pulls from ghcr: the channel new machines follow. qcow2 builds
+# hypr-test, which follows testing (promote.yml moves stable weekly).
 channel := "stable"
 # CI passes IMAGE_VERSION so the label, the tag and the stamp agree; locally it
 # is computed, with -dirty when the tree has uncommitted changes.
-version := env("IMAGE_VERSION", `date -u +%Y%m%d` + "-" + `git rev-parse --short HEAD` + `test -z "$(git status --porcelain)" || echo -dirty`)
+version := env("IMAGE_VERSION", `date -u +%Y%m%d-%H%M` + "-" + `git rev-parse --short HEAD` + `test -z "$(git status --porcelain)" || echo -dirty`)
 
 # Build the image locally (rootless podman). Every theme ships; hypr-theme picks one at runtime.
 build:
@@ -27,6 +28,7 @@ test-host:
     bash tests/test-build-pins.sh
     bash tests/test-resolve-akmods.sh
     bash tests/test-ci-push.sh
+    bash tests/test-promote.sh
     bash tests/test-openrgb-hook.sh
     bash tests/test-helix-hook.sh
     bash tests/test-vesktop-hook.sh
@@ -79,15 +81,15 @@ sign tag=tag:
 # bootc-image-builder needs root podman (loop devices) and reads the image from
 # root's container store, hence the sudo podman pull first.
 
-# Build output/qcow2/disk.qcow2 from the pushed image (sudo)
+# Build output/qcow2/disk.qcow2 from the pushed testing image (sudo)
 qcow2:
     mkdir -p output
-    sudo podman pull {{image}}:{{channel}}
+    sudo podman pull {{image}}:testing
     sudo podman run --rm -it --privileged --security-opt label=type:unconfined_t \
         -v ./output:/output \
         -v /var/lib/containers/storage:/var/lib/containers/storage \
         quay.io/centos-bootc/bootc-image-builder:latest \
-        build --type qcow2 --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:{{channel}}
+        build --type qcow2 --rootfs btrfs --chown "$(id -u):$(id -g)" {{image}}:testing
     ls -lh output/qcow2/disk.qcow2
 
 # Installer ISO for bare metal (output/bootiso/install.iso; write it to a USB

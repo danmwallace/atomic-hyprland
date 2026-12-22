@@ -110,7 +110,9 @@ check grep -qx 'channel := "stable"' justfile
 check grep -q 'akmods="$(build/resolve-akmods.sh)"' justfile
 check grep -q -- '--build-arg AKMODS_IMAGE="$akmods"' justfile
 check bash -c 'sed -n "/^test-image:/,/^\$/p" justfile | grep -q "io.github.danmwallace.atomic-hyprland.akmods"'
-check bash -c '[ "$(grep -c "podman pull {{image}}:{{channel}}" justfile)" -eq 2 ]'
+# iso pulls the channel new machines follow; qcow2 (hypr-test) pulls testing.
+check bash -c '[ "$(grep -c "podman pull {{image}}:{{channel}}" justfile)" -eq 1 ]'
+check bash -c '[ "$(grep -c "podman pull {{image}}:testing" justfile)" -eq 1 ]'
 check bash -c '! grep -q "podman pull {{image}}:{{tag}}" justfile'
 check grep -q 'fedora-version.sh"' build/ci-tags.sh
 check grep -q 'fedora-version.sh"' build/ci-push.sh

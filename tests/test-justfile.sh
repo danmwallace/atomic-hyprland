@@ -13,9 +13,9 @@ check() {
 }
 
 # CI sets IMAGE_VERSION; the justfile must use it verbatim.
-check test "$(IMAGE_VERSION=20261005-abc1234 just --evaluate version)" = 20261005-abc1234
-# Locally the computed version still has the date-sha shape.
-check bash -c 'just --evaluate version | grep -Eq "^[0-9]{8}-[0-9a-f]{7,}(-dirty)?$"'
+check test "$(IMAGE_VERSION=20261005-0300-abc1234 just --evaluate version)" = 20261005-0300-abc1234
+# Locally the computed version has the same date-time-sha shape as CI.
+check bash -c 'just --evaluate version | grep -Eq "^[0-9]{8}-[0-9]{4}-[0-9a-f]{7,}(-dirty)?$"'
 # CI is the only publisher.
 check bash -c '! just --summary | grep -qw push'
 check bash -c 'just --summary | grep -qw sign'
@@ -63,6 +63,12 @@ check bash -c 'just --show test | grep -Eq "^test: test-host test-image"'
 # every host test script in tests/ is in one of the two recipes
 check bash -c 'for t in tests/test-*.sh; do [ "$t" = tests/test-sync-dotfiles.sh ] && continue; { just --show test-host; just --show test-image; } 2>/dev/null | grep -q "bash $t" || { echo "missing $t"; exit 1; }; done'
 
+# The VM qcow2 makes is hypr-test, which follows testing; installer ISOs are
+# for new machines, which follow stable.
+check bash -c 'just --show qcow2 | grep -qF "{{ image }}:testing"'
+check bash -c '! just --show qcow2 | grep -qF "{{ channel }}"'
+check bash -c 'just --show iso | grep -qF "{{ image }}:{{ channel }}"'
+check test "$(just --evaluate channel)" = stable
 # lint-ci pins its images (no :latest pulls, no Docker Hub rate limits for
 # Renovate's image) and Renovate bumps them.
 check bash -c '! just --show lint-ci | grep -q ":latest"'

@@ -15,18 +15,52 @@ just qcow2          # sudo; output/qcow2/disk.qcow2 for the srv01 VM
 ```
 
 Publishing happens only from CI: merge to `main` (or wait for the nightly) to
-publish `<fedora>-<date>-<sha>`, `<fedora>`, `stable` and `latest`; run the
-workflow by hand from a branch (`gh workflow run build.yml --ref <branch>`) to
-publish a signed `dev-<branch>` tag you can `bootc switch` a test machine to.
+publish `<fedora>-<date>-<time>-<sha>` and `testing`; once a week
+`promote.yml` moves `stable` to a build that has been out for at least 7 days.
+Run the build workflow by hand from a branch (`gh workflow run build.yml --ref
+<branch>`) to publish a signed `dev-<branch>` tag you can `bootc switch` a test
+machine to.
 
 ### Tags
 
-- `stable`: what machines follow. It names the newest main build whatever the
-  Fedora version, so a Fedora move needs no `bootc switch` on each machine.
-- `45`, `45-<date>-<sha>`: the current Fedora line and one exact build, for
-  pinning a machine or rolling back to a known build.
+- `testing`: every main build (merges and the 03:00 UTC nightly). hypr-test
+  and the Alienware follow it, so they run each build first. To move a
+  machine onto it: `sudo bootc switch --enforce-container-sigpolicy
+  ghcr.io/danmwallace/atomic-hyprland:testing` and reboot.
+- `stable`: what everyone else follows, frmwrk and friends' machines
+  included. Moved once a week (see Promotion below), never straight from a
+  build. Like `testing`, it ignores the Fedora version, so a Fedora move
+  needs no `bootc switch` on each machine; it reaches `stable` a week after
+  `testing`.
+- `45-<date>-<time>-<sha>` (UTC, for example `45-20261222-0301-ae0e884`): one
+  exact build, for pinning a machine or rolling back. Builds from before the
+  channels existed have no time: `45-<date>-<sha>`.
+- `45`: the current Fedora line, moved with `stable`.
 - `44`: frozen at the last Fedora 44 build (2026-12); kept, never re-pointed.
 - `latest`: same digest as `stable`; kept for anything that already uses it.
+
+### Promotion
+
+`.github/workflows/promote.yml` runs on Tuesdays at 10:00 UTC. It takes the
+newest dated build at least 7 days old and, if that is newer than what
+`stable` names, checks its signature and re-points `45`, `latest` and then
+`stable` at the same digest. Nothing is rebuilt, so `stable` is always a
+build that ran as `testing` first, and the build's own signature covers it.
+`build/promote.sh` has the rules.
+
+- Hold (a problem is open on `testing`): `gh variable set PROMOTE_HOLD --body
+  "<reason>"`. Resume: `gh variable delete PROMOTE_HOLD`. Reverting on `main`
+  is not enough: the bad build still turns 7 days old.
+- Promote now (an urgent fix): `gh workflow run promote.yml -f
+  tag=45-YYYYMMDD-HHMM-<sha>`. This skips the age check and ignores the hold.
+- Roll `stable` back: set the hold, then promote the older tag the same way.
+  Without the hold it is refused, since next Tuesday would move `stable`
+  straight forward again.
+- Resuming after a rollback: the next Tuesday promotes the newest build at
+  least 7 days old, which can still be the bad one or predate the fix. So
+  either promote the fixed build by hand first and then delete the hold, or
+  keep the hold until the fixed build is 7 days old. Once `stable` names the
+  fix, the weekly run never moves below it.
 
 The Fedora version is the tag of the pinned base in `build/images.env`
 (`build/fedora-version.sh` reads it). The NVIDIA akmods image is not pinned
@@ -259,10 +293,12 @@ never skips an approval card. Your `~/.claude/CLAUDE.md` is passed in. Design:
 `.github/workflows/build.yml` runs on push to `main`, nightly at 03:00 UTC,
 on pull requests (build and test only) and on manual dispatch. It calls the
 same `just` recipes as the local loop, then publishes in a fixed order: push
-the unique `<fedora>-<date>-<sha>` (or `dev-<branch>`) tag via `build/ci-push.sh`,
-sign that digest with cosign 3.1.3 in the legacy simple-signing format (the
-only one bootc, podman and skopeo verify), and only then re-point `<fedora>`,
-`stable` and `latest` at the same digest. No release tag ever names an unsigned image. Runs
+the unique `<fedora>-<date>-<time>-<sha>` (or `dev-<branch>`) tag via
+`build/ci-push.sh`, sign that digest with cosign 3.1.3 in the legacy
+simple-signing format (the only one bootc, podman and skopeo verify), and only
+then re-point `testing` at the same digest. `promote.yml` (see Promotion)
+moves `stable`, `latest` and `<fedora>` weekly. No channel tag ever names an
+unsigned image. Runs
 on `main` are never cancelled mid-publish. A nightly publishes even when
 nothing changed: the date is in the version label and the stamp, and the
 runner has no layer cache, so every nightly is a new digest that machines
@@ -380,7 +416,7 @@ image stays `MULTILIB=0`.
 ## VM runbook
 
 ```bash
-just qcow2   # pulls the CI-published :stable; merge to main first
+just qcow2   # pulls the CI-published :testing; merge to main first
 cd ~/Code/Infrastructure/tofu-homelab-cfg/libvirt-srv01
 tofu plan -out tfplan && tofu apply tfplan
 virt-viewer -c qemu+ssh://dwallace@10.10.99.4/system hypr-test

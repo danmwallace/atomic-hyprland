@@ -73,9 +73,44 @@ sys.exit(0 if env.get("COSIGN_PASSWORD") == "" else 1)' "$wf"
 check bash -c "step 'Host tests' run | grep -qx 'just test-host'"
 check test "$(idx 'Host tests')" -lt "$(idx 'Build')"
 check bash -c "step 'Test' run | grep -qx 'just test-image'"
+# The version carries the UTC time, so a nightly after a same-day merge gets
+# its own dated tag.
+check bash -c "step 'Version' run | grep -q 'date -u +%Y%m%d-%H%M'"
 # ci-tags.sh failing (a dispatch on a tag) must fail the Tags step; a process
 # substitution would swallow its exit status.
 check bash -c "! step 'Tags' run | grep -q '< <(build/ci-tags.sh'"
 check bash -c "step 'Tags' run | grep -q 'build/ci-tags.sh'"
+
+# promote.yml: the weekly promotion of a testing build to stable.
+pw=.github/workflows/promote.yml
+check test -f "$pw"
+# py EXPR: evaluates EXPR with w = promote.yml and b = build.yml; fails if falsy.
+# eval is safe here: every EXPR is a literal written in this file.
+# PyYAML reads the bare key on: as True.
+py() {
+    python3 -c '
+import sys, yaml
+w = yaml.safe_load(open(sys.argv[1])); b = yaml.safe_load(open(sys.argv[2]))
+steps = lambda d, job: {s.get("name"): s for s in d["jobs"][job]["steps"]}
+sys.exit(0 if eval(sys.argv[3]) else 1)' "$pw" "$wf" "$1"
+}
+export -f py
+export pw
+# Tuesday 10:00 UTC, after the 03:00 nightly (Dan, 2026-12-21).
+check py 'w[True]["schedule"] == [{"cron": "0 10 * * 2"}]'
+check py 'not w[True]["workflow_dispatch"]["inputs"]["tag"].get("required", False)'
+check py 'w["permissions"] == {"contents": "read", "packages": "write"}'
+# Never cancelled part-way through re-pointing the tags.
+check py 'w["concurrency"]["cancel-in-progress"] is False'
+# Same cosign as the build that signed the image.
+check py 'steps(w, "promote")["Install cosign"]["uses"] == steps(b, "build")["Install cosign"]["uses"]'
+check py 'steps(w, "promote")["Install cosign"]["with"] == steps(b, "build")["Install cosign"]["with"]'
+check py '"podman login ghcr.io" in steps(w, "promote")["Login to ghcr"]["run"]'
+check py '"docker login ghcr.io" in steps(w, "promote")["Login to ghcr"]["run"]'
+check py '"build/promote.sh" in steps(w, "promote")["Promote"]["run"]'
+# Inputs reach the shell through env, never ${{ }} inside run (script injection).
+check py '"${{" not in steps(w, "promote")["Promote"]["run"]'
+check py 'steps(w, "promote")["Promote"]["env"]["TAG"] == "${{ inputs.tag }}"'
+check py 'steps(w, "promote")["Promote"]["env"]["PROMOTE_HOLD"] == "${{ vars.PROMOTE_HOLD }}"'
 
 exit "$fail"
