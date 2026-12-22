@@ -73,6 +73,11 @@ just test-image     # NVIDIA build script, in-image smoke + dotfile sync (needs 
 just qcow2          # sudo; output/qcow2/disk.qcow2 for the srv01 VM
 ```
 
+`just check-kernel` and `just build` resolve the NVIDIA akmods image and
+verify ublue's signature on it, so they need `skopeo`, `jq` and `cosign` on
+the host. The image itself ships all three (cosign comes with ublue's base);
+on another Fedora host, `sudo dnf install cosign skopeo jq`.
+
 Publishing happens only from CI: merge to `main` (or wait for the nightly) to
 publish `<fedora>-<date>-<time>-<sha>` and `testing`; once a week
 `promote.yml` moves `stable` to a build that has been out for at least 7 days.
