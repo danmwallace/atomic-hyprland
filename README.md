@@ -244,8 +244,18 @@ To turn either hook off, create an empty, non-executable file with its name in `
 
 ## AI services (Phase 2)
 
-The image ships `ollama.service` (starts on first boot, models under
-`/var/lib/ollama`, loopback only). LiteLLM shipped alongside it until
+The image ships `ollama.service` (models under `/var/lib/ollama`, loopback
+only), **off by default** since 2026-12-22, so an install by anyone else doesn't
+pull and run a model server. To turn it on, add a Quadlet drop-in and start it:
+
+```bash
+sudo mkdir -p /etc/containers/systemd/ollama.container.d
+printf '[Install]\nWantedBy=multi-user.target\n' |
+    sudo tee /etc/containers/systemd/ollama.container.d/00-enable.conf
+sudo systemctl daemon-reload && sudo systemctl start ollama
+```
+
+The desktop play does this for `hypr_desktops` (Dan's laptops and hypr-test). LiteLLM shipped alongside it until
 2026-11-07 and was dropped: it was heavy for what it did, and OpenRouter covers
 the hosted-model routing it was there for. Claude Code is in the image for
 every user. LibreOffice, Thunderbird and the other base apps install from
@@ -253,7 +263,7 @@ Flathub on first boot (see "Apps on first boot").
 
 Verified on hypr-test 2026-10-04: Ollama (CPU) with the two small models,
 Hermes agent and dashboard active under SELinux enforcing, five Flatpaks,
-playbook idempotent. First boot pulls the Ollama image with `ai-images-pull.service`
+playbook idempotent. Starting Ollama pulls its image with `ai-images-pull.service`
 (podman caps pulls started inside a container unit at five minutes).
 
 ## Desktop agent

@@ -4,7 +4,6 @@ version="${1:?image version}"
 source_repo="${2:?image source repo}"
 
 systemctl enable sddm.service
-systemctl enable ai-images-pull.service
 # Base Flatpaks from Flathub (flatpak preinstall); the timer alone starts the service.
 systemctl enable atomic-hyprland-flatpak-preinstall.timer
 # Tailscale: the daemon runs everywhere; joining the tailnet (`tailscale up`) is per machine.

@@ -353,9 +353,16 @@ expect_out "quadlet generator renders ollama.service" present 'ollama.service'
 expect_out "quadlet generator renders no litellm.service" absent 'litellm.service'
 expect_out "quadlet generator renders ai-network.service" present 'ai-network.service'
 expect_out "quadlet generator reports no errors" absent '[Ee]rror'
-# First boot: images are pulled by a oneshot without podman's 5-minute in-systemd cap.
+# Ollama is off by default (2026-12-22): no [Install] in its Quadlet and the
+# pull unit not enabled, so other people's installs don't pull or run it. The
+# desktop play turns it on with an ollama.container.d drop-in.
+check bash -c '! grep -q "^\[Install\]" /usr/share/containers/systemd/ollama.container'
+check test ! -e /etc/systemd/system/multi-user.target.wants/ai-images-pull.service
+check test ! -e /etc/systemd/system/multi-user.target.wants/ollama.service
+# When it is on, starting Ollama pulls its image first, with a oneshot that
+# avoids podman's 5-minute in-systemd pull cap.
 check test -f /usr/lib/systemd/system/ai-images-pull.service
-check test -L /etc/systemd/system/multi-user.target.wants/ai-images-pull.service
+check grep -q 'Wants=.*ai-images-pull.service' /usr/share/containers/systemd/ollama.container
 check grep -q 'TimeoutStartSec=0' /usr/lib/systemd/system/ai-images-pull.service
 # Later boots must not touch the registry (offline boot must not fail the unit).
 check bash -c 'grep -c "podman image exists" /usr/lib/systemd/system/ai-images-pull.service | grep -qx 1'

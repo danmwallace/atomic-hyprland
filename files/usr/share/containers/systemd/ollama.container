@@ -14,5 +14,10 @@ PublishPort=127.0.0.1:11434:11434
 Restart=always
 TimeoutStartSec=900
 
-[Install]
-WantedBy=multi-user.target
+# No [Install]: Ollama is off unless a host turns it on, so an install by anyone
+# else doesn't pull and run a model server. To turn it on, add
+# /etc/containers/systemd/ollama.container.d/00-enable.conf with
+#   [Install]
+#   WantedBy=multi-user.target
+# then `systemctl daemon-reload && systemctl start ollama`. Dan's desktop play
+# (ansible-homelab-cfg, hypr_desktops) writes that drop-in.
