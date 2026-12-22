@@ -60,6 +60,7 @@ case "\$ref" in
     docker://ghcr.io/ublue-os/akmods-nvidia-open:main-45-${kernel})
         [ "\${STUB_AKMODS:-}" = missing ] && { echo "manifest unknown" >&2; exit 1; }
         [ "\${STUB_AKMODS:-}" = error ] && { echo "received unexpected HTTP status: 503 Service Unavailable" >&2; exit 1; }
+        [ "\${STUB_AKMODS:-}" = baddigest ] && { echo '{"Digest":"sha256:not-a-digest"}'; exit 0; }
         printf '{"Digest":"%s","Labels":{"ostree.linux":"%s"}}\n' "${digest}" "${kernel}" ;;
     docker://ghcr.io/ublue-os/akmods-nvidia-open@${digest})
         printf '{"Digest":"%s","Labels":{"ostree.linux":"%s"}}\n' "${digest}" "${kernel}" ;;
@@ -135,10 +136,22 @@ expect_fail "a registry error on the base lookup is shown" \
     "connection refused" \
     env SKOPEO="$tmp/skopeo-down" build/resolve-akmods.sh "$base"
 
+# Values read from the registry are checked before they go into a tag or a
+# digest reference (Fedora 45 review minors, 2026-12-20).
+expect_fail "a malformed kernel label is refused" \
+    "unexpected ostree.linux label" \
+    env STUB_LABEL="7.3.8 300/fc45" build/resolve-akmods.sh "$base"
+expect_fail "a malformed akmods digest is refused" \
+    "unexpected digest" \
+    env STUB_LABEL="$kernel" STUB_AKMODS=baddigest build/resolve-akmods.sh "$base"
+
 # check-kernel defaults its akmods side to the resolver
 expect "check-kernel compares the base with the resolved akmods" \
     "check-kernel: ok ${kernel}" \
     env STUB_LABEL="$kernel" build/check-kernel-match.sh "$base"
+expect_fail "check-kernel fails when the resolver fails" \
+    "no akmods image for kernel" \
+    env STUB_LABEL="$kernel" STUB_AKMODS=missing build/check-kernel-match.sh "$base"
 
 # images.env pins only the base; akmods is a repository, resolved per build
 check bash -c '! grep -q "^AKMODS_IMAGE=" build/images.env'

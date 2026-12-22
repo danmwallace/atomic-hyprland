@@ -31,6 +31,12 @@ if [ -z "$kernel" ]; then
     exit 2
 fi
 
+# The label and digest come from the registry; check them before they go into
+# an image reference.
+if ! [[ "$kernel" =~ ^[0-9][A-Za-z0-9_.+-]*$ ]]; then
+    echo "resolve-akmods.sh: unexpected ostree.linux label '${kernel}' on ${base}" >&2
+    exit 2
+fi
 tag="main-${fedora}-${kernel}"
 digest="$("$skopeo" inspect --no-tags "docker://${AKMODS_REPO}:${tag}" 2>"$err" | jq -r '.Digest // empty' 2>/dev/null || true)"
 if [ -z "$digest" ]; then
@@ -38,6 +44,10 @@ if [ -z "$digest" ]; then
     [ -s "$err" ] && sed 's/^/  skopeo: /' "$err" >&2
     echo "If skopeo says 'manifest unknown', ublue may not have published it yet (retry on a later build), or the tag was pruned (bump BASE_IMAGE in build/images.env). Any other error is the registry or the network: re-run." >&2
     exit 1
+fi
+if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "resolve-akmods.sh: unexpected digest '${digest}' for ${AKMODS_REPO}:${tag}" >&2
+    exit 2
 fi
 # Legacy simple-signing format, as ublue publishes it (cosign 3 needs the flag).
 if ! "$cosign" verify --new-bundle-format=false --key "${here}/ublue-os.pub" "${AKMODS_REPO}@${digest}" >/dev/null 2>"$err"; then
