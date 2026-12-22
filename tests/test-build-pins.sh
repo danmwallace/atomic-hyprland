@@ -130,4 +130,11 @@ check grep -q 'atomic-hyprland:stable' build/iso.toml
 # boot. tmpfiles restores the context on every boot (found on hypr-test).
 check grep -qx 'Z /var/log/tuned - - - - -' files/usr/lib/tmpfiles.d/atomic-hyprland.conf
 
+# Ollama ships off (2026-12-22): the desktop play enables it per host with a
+# Quadlet drop-in. The pull unit stays reachable through ollama's Wants=.
+q=files/usr/share/containers/systemd/ollama.container
+check bash -c "! grep -q '^\[Install\]' $q"
+check grep -q 'Wants=.*ai-images-pull.service' "$q"
+check bash -c '! grep -q "enable ai-images-pull" build/40-finalize.sh'
+
 exit "$fail"
