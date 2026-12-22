@@ -24,7 +24,9 @@ machine to.
 ### Tags
 
 - `testing`: every main build (merges and the 03:00 UTC nightly). hypr-test
-  and the Alienware follow it, so they run each build first.
+  and the Alienware follow it, so they run each build first. To move a
+  machine onto it: `sudo bootc switch --enforce-container-sigpolicy
+  ghcr.io/danmwallace/atomic-hyprland:testing` and reboot.
 - `stable`: what everyone else follows, frmwrk and friends' machines
   included. Moved once a week (see Promotion below), never straight from a
   build. Like `testing`, it ignores the Fedora version, so a Fedora move
@@ -54,6 +56,11 @@ build that ran as `testing` first, and the build's own signature covers it.
 - Roll `stable` back: set the hold, then promote the older tag the same way.
   Without the hold it is refused, since next Tuesday would move `stable`
   straight forward again.
+- Resuming after a rollback: the next Tuesday promotes the newest build at
+  least 7 days old, which can still be the bad one or predate the fix. So
+  either promote the fixed build by hand first and then delete the hold, or
+  keep the hold until the fixed build is 7 days old. Once `stable` names the
+  fix, the weekly run never moves below it.
 
 The Fedora version is the tag of the pinned base in `build/images.env`
 (`build/fedora-version.sh` reads it). The NVIDIA akmods image is not pinned

@@ -70,7 +70,10 @@ if [ -z "$tag" ]; then
         echo "stable is already ${label}; ${candidate} is not newer"
         exit 0
     fi
-elif [ "$corder" -lt "$sorder" ] && [ -z "$hold" ]; then
+# Old-format builds of one day all order as 00:00, so the same order is not
+# the same build: anything not newer is a rollback unless it is the very
+# build stable names (re-promoting it repairs latest or <fedora>).
+elif [ "$corder" -le "$sorder" ] && [ "${candidate#*-}" != "$label" ] && [ -z "$hold" ]; then
     echo "${candidate} is older than stable (${label}). Set the hold first" \
         "(gh variable set PROMOTE_HOLD --body <reason>) so the next weekly run" \
         "does not move stable straight back." >&2

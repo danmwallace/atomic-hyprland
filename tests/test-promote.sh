@@ -36,7 +36,8 @@ case "$1" in
         src="${*: -2:1}"; dst="${*: -1}"
         tag="${dst##*:}"
         echo "copy $tag" >> "$FX/log"
-        if [ "${STUB_MODE:-}" = stale ]; then echo "sha256:wrong" > "$FX/digest/$tag"
+        if [ "${STUB_MODE:-}" = stale ] || [ "${STUB_MODE:-}" = "stale-$tag" ]; then
+            echo "sha256:wrong" > "$FX/digest/$tag"
         else echo "${src##*@}" > "$FX/digest/$tag"; fi ;;
     *) echo "unexpected skopeo $*" >&2; exit 2 ;;
 esac
@@ -94,6 +95,10 @@ setup 20261214-0300-1234567 "${week[@]}" sha256-abc.sig dev-fix-x testing 45 45-
 check test "$(rc)" = 0
 check stable_is 45-20261222-1415-ccccccc
 
+# The later time wins whatever order the registry lists tags in.
+setup 20261214-0300-1234567 45-20261222-1415-ccccccc 45-20261222-0300-bbbbbbb; run
+check stable_is 45-20261222-1415-ccccccc
+
 # Nothing old enough: no move, not a failure.
 setup 20261214-0300-1234567 45-20261228-0300-aaaaaaa; run
 check test "$(rc)" = 0
@@ -131,6 +136,18 @@ setup 20261222-1415-ccccccc "${week[@]}"; PROMOTE_HOLD=x run 45-20261221-0300-aa
 check test "$(rc)" = 0
 check stable_is 45-20261221-0300-aaaaaaa
 
+# Old-format builds of one day all order as 00:00, so "same order" is not
+# "same build": an earlier same-day build is still a rollback.
+setup 20261221-ae0e884 45-20261221-ac11fd8 45-20261221-ae0e884; run 45-20261221-ac11fd8
+check test "$(rc)" != 0
+check out_has PROMOTE_HOLD
+check test -z "$(copies)"
+# Re-promoting the build stable already names (to repair latest or <fedora>)
+# is not a rollback.
+setup 20261221-ae0e884 45-20261221-ac11fd8 45-20261221-ae0e884; run 45-20261221-ae0e884
+check test "$(rc)" = 0
+check stable_is 45-20261221-ae0e884
+
 # A manual run may name an old-format build (a rollback target before any
 # new-format build exists).
 setup 20261222-1415-ccccccc "${week[@]}" 45-20261201-eeeeeee; PROMOTE_HOLD=x run 45-20261201-eeeeeee
@@ -164,6 +181,11 @@ setup 20261214-0300-1234567 "${week[@]}"; STUB_MODE=stale run
 check test "$(rc)" != 0
 check out_has "digest mismatch"
 check test "$(copies)" = "45"
+check stable_is old-stable
+# ...including when it is latest, after <fedora> has already moved.
+setup 20261214-0300-1234567 "${week[@]}"; STUB_MODE=stale-latest run
+check test "$(rc)" != 0
+check test "$(copies)" = "45 latest"
 check stable_is old-stable
 
 # The Fedora tag is the candidate's own, so a Fedora move re-points the new one.

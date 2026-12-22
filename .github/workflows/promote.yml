@@ -4,7 +4,8 @@
 # signature covers them. build/promote.sh does the work and has the rules.
 #
 # Hold:     gh variable set PROMOTE_HOLD --body "<reason>"
-# Resume:   gh variable delete PROMOTE_HOLD
+# Resume:   gh variable delete PROMOTE_HOLD (after a rollback, promote the
+#           fixed build by hand first: the weekly rule may still pick the bad one)
 # By hand:  gh workflow run promote.yml -f tag=45-YYYYMMDD-HHMM-<sha>
 #           (ignores the hold; moving stable back to an older build needs it)
 name: promote
