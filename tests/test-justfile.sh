@@ -63,6 +63,12 @@ check bash -c 'just --show test | grep -Eq "^test: test-host test-image"'
 # every host test script in tests/ is in one of the two recipes
 check bash -c 'for t in tests/test-*.sh; do [ "$t" = tests/test-sync-dotfiles.sh ] && continue; { just --show test-host; just --show test-image; } 2>/dev/null | grep -q "bash $t" || { echo "missing $t"; exit 1; }; done'
 
+# The VM qcow2 makes is hypr-test, which follows testing; installer ISOs are
+# for new machines, which follow stable.
+check bash -c 'just --show qcow2 | grep -qF "{{ image }}:testing"'
+check bash -c '! just --show qcow2 | grep -qF "{{ channel }}"'
+check bash -c 'just --show iso | grep -qF "{{ image }}:{{ channel }}"'
+check test "$(just --evaluate channel)" = stable
 # lint-ci pins its images (no :latest pulls, no Docker Hub rate limits for
 # Renovate's image) and Renovate bumps them.
 check bash -c '! just --show lint-ci | grep -q ":latest"'
