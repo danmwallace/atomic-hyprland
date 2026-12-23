@@ -1,0 +1,15 @@
+# Grow the root partition and its filesystem to fill the VM's disk. It runs
+# at every boot, not only the first, so a disk grown later (virsh blockresize)
+# is picked up by a reboot; with nothing to grow it is one growpart call.
+# Bare metal never runs it, and growfs leaves encrypted or LVM roots alone.
+[Unit]
+Description=Grow the root filesystem to fill the VM disk
+ConditionVirtualization=vm
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atomic-hyprland/growfs
+
+[Install]
+WantedBy=multi-user.target

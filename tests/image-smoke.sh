@@ -429,4 +429,9 @@ done
 # GPU for Ollama is switched on per host by the playbook, never in the image.
 check bash -c '! grep -rq "AddDevice" /usr/share/containers/systemd/'
 
+# VM root growth: the tool, the helper and the enabled unit.
+check command -v growpart
+check test -x /usr/libexec/atomic-hyprland/growfs
+check bash -c '[ "$(systemctl is-enabled atomic-hyprland-growfs.service)" = enabled ]'
+
 exit "$fail"
