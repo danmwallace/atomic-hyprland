@@ -76,7 +76,12 @@ ok "a grow is logged" logged CHANGED
 
 defaults; STUB_GROW_RC=1 STUB_GROW_OUT='NOCHANGE: partition 4 is size 185405407. it cannot be grown'; run
 ok "NOCHANGE is a quiet success" rc0
-ok "NOCHANGE resizes no filesystem" lacks btrfs
+# A filesystem grow that failed on an earlier boot is retried: after the
+# partition grew, growpart only ever says NOCHANGE again.
+ok "NOCHANGE still grows the filesystem" has "btrfs filesystem resize max /var"
+
+defaults; STUB_GROW_RC=1 STUB_GROW_OUT=$'WARN: GPT PMBR size mismatch\nNOCHANGE: partition 4 is size 185405407. it cannot be grown'; run
+ok "NOCHANGE after a warning line is still success" rc0
 
 defaults; STUB_TYPE=crypt; run
 ok "dm-crypt root exits 0" rc0

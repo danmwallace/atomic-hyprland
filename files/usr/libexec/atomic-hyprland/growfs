@@ -28,18 +28,21 @@ num="$(cat "$sys_block/${part##*/}/partition")"
 rc=0
 out="$(growpart "$disk" "$num" 2>&1)" || rc=$?
 log "$out"
-if [ "$rc" -eq 1 ] && [[ "$out" == NOCHANGE* ]]; then
-    exit 0
-elif [ "$rc" -ne 0 ]; then
+# Exit 1 with a NOCHANGE line means the partition already fills the disk. The
+# line may follow sfdisk warnings, so match it anywhere in the output.
+if [ "$rc" -ne 0 ] && ! { [ "$rc" -eq 1 ] && grep -q '^NOCHANGE:' <<< "$out"; }; then
     log "growpart $disk $num failed (exit $rc)"
     exit 1
 fi
 
+# Grow the filesystem even when the partition did not change: if this step
+# failed on an earlier boot, growpart says NOCHANGE from then on, and only
+# this retry catches the filesystem up. With nothing to grow it is a no-op.
 # /sysroot is mounted read-only; /var is the same filesystem, mounted rw.
 fstype="$(lsblk -no FSTYPE "$part")"
 case "$fstype" in
     btrfs) btrfs filesystem resize max /var ;;
     xfs) xfs_growfs /var ;;
     ext4) resize2fs "$part" ;;
-    *) log "no grow step for a $fstype filesystem; partition grown, filesystem left as is" ;;
+    *) log "no grow step for a $fstype filesystem; filesystem left as is" ;;
 esac
