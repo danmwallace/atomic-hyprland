@@ -120,6 +120,9 @@ fuse-libs
 # the Steam Flatpak cannot install host rules, and without them Steam Input
 # cannot open DualSense, Switch Pro or Steam Controllers through hidraw
 steam-devices
+# growpart, for atomic-hyprland-growfs.service: VMs grow the root partition
+# to fill their disk at boot
+cloud-utils-growpart
 
 # Dan's tool list, 2026-11-08 (all Fedora). nmap-ncat provides nc.
 # network

@@ -145,4 +145,14 @@ d=files/usr/lib/systemd/user/grub-boot-success.service.d/10-atomic-hyprland.conf
 check grep -qx '\[Unit\]' "$d"
 check grep -qx 'ConditionPathIsReadWrite=/boot' "$d"
 
+# VMs grow their root partition to the disk at boot (the qcow2 root is fixed
+# size, and a full /var stops updates quietly). Never on bare metal.
+u=files/usr/lib/systemd/system/atomic-hyprland-growfs.service
+check grep -qx 'cloud-utils-growpart' build/packages.txt
+check grep -qx 'systemctl enable atomic-hyprland-growfs.service' build/40-finalize.sh
+check grep -qx 'ConditionVirtualization=vm' "$u"
+check grep -qx 'Type=oneshot' "$u"
+check grep -qx 'ExecStart=/usr/libexec/atomic-hyprland/growfs' "$u"
+check grep -qx 'WantedBy=multi-user.target' "$u"
+
 exit "$fail"

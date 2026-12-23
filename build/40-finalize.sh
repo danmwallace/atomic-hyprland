@@ -8,6 +8,8 @@ systemctl enable sddm.service
 systemctl enable atomic-hyprland-flatpak-preinstall.timer
 # Tailscale: the daemon runs everywhere; joining the tailnet (`tailscale up`) is per machine.
 systemctl enable tailscaled.service
+# VMs only (ConditionVirtualization=vm): grow the root partition to the disk at boot.
+systemctl enable atomic-hyprland-growfs.service
 systemctl set-default graphical.target
 
 # bootc stages updates (drop-in makes it stage-only); rpm-ostree's updater
