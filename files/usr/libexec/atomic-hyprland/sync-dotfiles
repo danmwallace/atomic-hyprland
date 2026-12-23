@@ -7,7 +7,9 @@
 #                      (local.lua, waybar/local.jsonc, ...): these are the user's
 #   skel.retired       paths an earlier image wrote and this one no longer
 #                      ships; removed (a trailing / means a whole directory)
-# Nothing else in $HOME is ever written or removed.
+# Nothing else in $HOME is ever written or removed, except that a user's own file
+# at a path the image starts managing is first moved to
+# ~/.config/atomic-hyprland/backup/<stamp>/<path> rather than overwritten.
 set -euo pipefail
 
 share="${ATOMIC_HYPRLAND_SHARE:-/usr/share/atomic-hyprland}"
@@ -73,9 +75,53 @@ if (( retire_failed )); then
     exit 1
 fi
 
+# Before a managed path is written for the first time, move what the user has
+# there aside. Which paths are new: on a home's first sync, all of them; after a
+# sync by this script, those missing from the list it recorded; after a sync by an
+# older image that recorded no list, none (its own files would be "backed up").
+synced_list="${home}/.config/atomic-hyprland/managed-files.txt"
+stamp_name="$(cat "${stamp_src}")"
+backup_root="${home}/.config/atomic-hyprland/backup/${stamp_name//[^A-Za-z0-9._-]/_}"
+if [[ -f "${synced_list}" ]]; then
+    new_paths=listed
+elif [[ -f "${stamp_dst}" ]]; then
+    new_paths=none
+else
+    new_paths=all
+fi
+
+# same_as_image REL: the home already holds exactly what the image would write.
+same_as_image() {
+    local src="${share}/skel/$1" dst="${home}/$1"
+    if [[ -L "${src}" ]]; then
+        [[ -L "${dst}" && "$(readlink "${src}")" == "$(readlink "${dst}")" ]]
+    else
+        [[ ! -L "${dst}" && -f "${dst}" ]] && cmp -s "${src}" "${dst}"
+    fi
+}
+
+backed_up=()
+backup_entry() {
+    local rel="$1" dst="${home}/$1"
+    [[ -e "${dst}" || -L "${dst}" ]] || return 0
+    case "${new_paths}" in
+        none) return 0 ;;
+        listed) grep -qxF -- "${rel}" "${synced_list}" && return 0 ;;
+    esac
+    same_as_image "${rel}" && return 0
+    mkdir -p "$(dirname "${backup_root}/${rel}")"
+    mv -T -- "${dst}" "${backup_root}/${rel}"
+    backed_up+=("${rel}")
+}
+
 while IFS= read -r rel; do
+    backup_entry "${rel}"
     install_entry "${rel}"
 done < <(read_list "${manifest}")
 
+install -D -m 0644 "${manifest}" "${synced_list}"
 install -D -m 0644 "${stamp_src}" "${stamp_dst}"
+if (( ${#backed_up[@]} )); then
+    echo "atomic-hyprland dotfiles: backed up your own files at newly managed paths to ${backup_root}: ${backed_up[*]}"
+fi
 echo "atomic-hyprland dotfiles: synced to $(cat "${stamp_src}")"

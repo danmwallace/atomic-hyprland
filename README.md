@@ -240,7 +240,11 @@ bottom of Claude Code. Cache: `~/.cache/atomic-hyprland/claude-usage.json`.
 `/usr/share/atomic-hyprland` decide, and `sync-dotfiles` (login) follows them:
 
 - `managed-files.txt`: overwritten on every image update. Do not edit these;
-  the thin `~/.config/hypr/hyprland.lua` is one of them.
+  the thin `~/.config/hypr/hyprland.lua` is one of them. The first time the
+  image takes over a path (your first login, or a new image managing a new
+  file), a different file of yours already there is moved to
+  `~/.config/atomic-hyprland/backup/<version>/` first, and the login journal
+  says so (`journalctl --user -u atomic-hyprland-dotfiles`).
 - `skel.local`: created once if absent, never written again. Yours:
   `hypr/local.lua`, `waybar/local.jsonc`, `waybar/local.css`, `swaync/local.css`,
   `wofi/local.css`, `ghostty/local`, `alacritty/local.toml`,
