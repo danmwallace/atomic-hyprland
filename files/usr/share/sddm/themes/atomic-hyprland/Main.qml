@@ -3,13 +3,19 @@
 // palette at image build). No virtual keyboard: InputMethod= is empty in
 // /etc/sddm.conf.d/10-atomic-hyprland.conf and nothing here imports one.
 import QtQuick 2.15
-import QtQuick.Controls 2.15
 
 Item {
     id: root
 
     property string fontFamily: config.font
     property bool failed: false
+
+    // Log in, or, with no user name yet (SDDM has no lastUser on a first boot or
+    // after its state is cleared), send the cursor to the name field instead.
+    function tryLogin() {
+        if (userName.text === "") { userName.forceActiveFocus(); return }
+        sddm.login(userName.text, password.text, session.index)
+    }
 
     Image {
         anchors.fill: parent
@@ -57,6 +63,7 @@ Item {
         TextInput {
             id: userName
             anchors.horizontalCenter: parent.horizontalCenter
+            width: 320
             text: userModel.lastUser
             font.family: root.fontFamily
             font.pixelSize: 15
@@ -66,6 +73,16 @@ Item {
             horizontalAlignment: TextInput.AlignHCenter
             KeyNavigation.tab: password
             Keys.onReturnPressed: password.forceActiveFocus()
+            Keys.onEnterPressed: password.forceActiveFocus()
+
+            Text {
+                anchors.centerIn: parent
+                visible: userName.text === ""
+                text: "user name"
+                font.family: root.fontFamily
+                font.pixelSize: 13
+                color: config.foreground_dim
+            }
         }
 
         Rectangle {
@@ -91,8 +108,8 @@ Item {
                 selectedTextColor: config.background_color
                 focus: true
                 onTextChanged: root.failed = false
-                Keys.onReturnPressed: sddm.login(userName.text, password.text, session.index)
-                Keys.onEnterPressed: sddm.login(userName.text, password.text, session.index)
+                Keys.onReturnPressed: root.tryLogin()
+                Keys.onEnterPressed: root.tryLogin()
             }
             Text {
                 anchors.centerIn: parent
