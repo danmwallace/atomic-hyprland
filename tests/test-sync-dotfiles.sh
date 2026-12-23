@@ -168,4 +168,44 @@ echo again2 > "${share}/stamp"
 ( unset HYPR_THEME_NO_APPLY; export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent PATH="$bin:$PATH"; HYPR_THEME_DEFAULT=t "${ensure}" >/dev/null 2>&1 )
 expect "ensure-theme applies gsettings before the session" 'grep -q "color-scheme prefer-dark" "$bin/gs.log"'
 
+# 11. a user file at a path the image starts managing is moved aside, not overwritten
+#     (to ~/.config/atomic-hyprland/backup/<stamp>/<path>); paths the image already
+#     managed, and files identical to the image's, are never backed up.
+bak() { echo "$HOME/.config/atomic-hyprland/backup/$(cat "$share/stamp")/$1"; }
+echo "b1" > "${share}/stamp"
+export HOME="$(mktemp -d)"                       # first sync ever: a home from before the image
+mkdir -p "$HOME/.config/hypr"; echo "# mine" > "$HOME/.config/hypr/hyprland.lua"
+install -D -m 0755 "${share}/skel/.config/test-exec.sh" "$HOME/.config/test-exec.sh"   # same as the image's
+"${sync}" >/dev/null
+expect "11a first sync backs up a differing user file" 'grep -qx "# mine" "$(bak .config/hypr/hyprland.lua)"'
+expect "11a the image's file is installed in its place" 'cmp -s "$share/skel/.config/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua"'
+expect "11b an identical file is not backed up" '! test -e "$(bak .config/test-exec.sh)"'
+expect "11 the synced list is recorded" 'cmp -s "$share/managed-files.txt" "$HOME/.config/atomic-hyprland/managed-files.txt"'
+# 11c. a new image: the user's edit to an already-managed file is replaced as before, no backup
+echo "# edited" >> "$HOME/.config/hypr/hyprland.lua"; echo "b2" > "${share}/stamp"
+"${sync}" >/dev/null
+expect "11c an already-managed path is not backed up" '! test -e "$HOME/.config/atomic-hyprland/backup/b2"'
+# 11d. a later image manages a new path where the user has a file, and one where they have a symlink
+install -D -m 0644 /dev/stdin "${share}/skel/.config/newapp/config" <<< 'image=1'
+install -D -m 0644 /dev/stdin "${share}/skel/.config/linkapp/config" <<< 'image=1'
+printf '.config/newapp/config\n.config/linkapp/config\n' >> "${share}/managed-files.txt"
+install -D -m 0600 /dev/stdin "$HOME/.config/newapp/config" <<< 'mine=1'
+mkdir -p "$HOME/dotfiles" "$HOME/.config/linkapp"; echo 'mine=2' > "$HOME/dotfiles/linkapp.conf"
+ln -s ../../dotfiles/linkapp.conf "$HOME/.config/linkapp/config"
+echo "b3" > "${share}/stamp"
+out="$("${sync}")"
+expect "11d a newly managed path's user file is backed up" 'grep -qx "mine=1" "$(bak .config/newapp/config)"'
+expect "11d the backup keeps its mode" 'test "$(stat -c %a "$(bak .config/newapp/config)")" = 600'
+expect "11d the image's file replaces it" 'grep -qx "image=1" "$HOME/.config/newapp/config"'
+expect "11d a user symlink is moved as a link, its target untouched" 'test -L "$(bak .config/linkapp/config)" && grep -qx "mine=2" "$HOME/dotfiles/linkapp.conf" && ! test -L "$HOME/.config/linkapp/config"'
+expect "11d the sync says what it backed up" '[[ "$out" == *"backed up"*".config/newapp/config"* ]]'
+# 11e. a home last synced by an image from before this change (stamp, no recorded list): no backups that once
+export HOME="$(mktemp -d)"
+mkdir -p "$HOME/.config/atomic-hyprland" "$HOME/.config/hypr"
+echo "old-image" > "$HOME/.config/atomic-hyprland/stamp"; echo "# written by an older image" > "$HOME/.config/hypr/hyprland.lua"
+echo "b4" > "${share}/stamp"
+"${sync}" >/dev/null
+expect "11e an upgrade from an older image backs nothing up" '! test -e "$HOME/.config/atomic-hyprland/backup"'
+expect "11e ...and records the list for next time" 'test -f "$HOME/.config/atomic-hyprland/managed-files.txt"'
+
 exit "$fail"

@@ -51,8 +51,10 @@ menu as a rollback.
 
 4. Log in through SDDM with the Hyprland session. At each login the image
    writes its own config files into `~/.config` (Hyprland, Waybar and the
-   rest; the list is in "Who owns which file in your home" below), replacing
-   yours, so back up an existing Hyprland setup first.
+   rest; the list is in "Who owns which file in your home" below). The first
+   login moves any of yours at those paths to
+   `~/.config/atomic-hyprland/backup/`; after that the image's files are
+   replaced on every update, so keep your own changes in the `local` files.
 
 **Going back.** Pick the old system in the boot menu, or `sudo bootc
 rollback` and reboot. To return for good, `bootc switch` to your old image
@@ -240,7 +242,11 @@ bottom of Claude Code. Cache: `~/.cache/atomic-hyprland/claude-usage.json`.
 `/usr/share/atomic-hyprland` decide, and `sync-dotfiles` (login) follows them:
 
 - `managed-files.txt`: overwritten on every image update. Do not edit these;
-  the thin `~/.config/hypr/hyprland.lua` is one of them.
+  the thin `~/.config/hypr/hyprland.lua` is one of them. The first time the
+  image takes over a path (your first login, or a new image managing a new
+  file), a different file of yours already there is moved to
+  `~/.config/atomic-hyprland/backup/<version>/` first, and the login journal
+  says so (`journalctl --user -u atomic-hyprland-dotfiles`).
 - `skel.local`: created once if absent, never written again. Yours:
   `hypr/local.lua`, `waybar/local.jsonc`, `waybar/local.css`, `swaync/local.css`,
   `wofi/local.css`, `ghostty/local`, `alacritty/local.toml`,
