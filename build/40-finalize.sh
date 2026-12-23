@@ -10,6 +10,8 @@ systemctl enable atomic-hyprland-flatpak-preinstall.timer
 systemctl enable tailscaled.service
 # VMs only (ConditionVirtualization=vm): grow the root partition to the disk at boot.
 systemctl enable atomic-hyprland-growfs.service
+# Colour the greeter from the last user's theme before SDDM starts.
+systemctl enable atomic-hyprland-greeter-theme.service
 systemctl set-default graphical.target
 
 # bootc stages updates (drop-in makes it stage-only); rpm-ostree's updater
