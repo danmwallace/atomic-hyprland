@@ -51,8 +51,10 @@ menu as a rollback.
 
 4. Log in through SDDM with the Hyprland session. At each login the image
    writes its own config files into `~/.config` (Hyprland, Waybar and the
-   rest; the list is in "Who owns which file in your home" below), replacing
-   yours, so back up an existing Hyprland setup first.
+   rest; the list is in "Who owns which file in your home" below). The first
+   login moves any of yours at those paths to
+   `~/.config/atomic-hyprland/backup/`; after that the image's files are
+   replaced on every update, so keep your own changes in the `local` files.
 
 **Going back.** Pick the old system in the boot menu, or `sudo bootc
 rollback` and reboot. To return for good, `bootc switch` to your old image
