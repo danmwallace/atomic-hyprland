@@ -39,6 +39,7 @@ test-host:
     bash tests/test-justfile.sh
     bash tests/test-hypr-theme.sh
     bash tests/test-themes.sh
+    bash tests/test-kvantum-templates.sh
     bash tests/test-waybar.sh
     bash tests/test-game-profile.sh
     bash tests/test-first-boot-apps.sh

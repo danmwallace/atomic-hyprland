@@ -33,6 +33,10 @@ install_nerd_font FiraCode.tar.xz "${nerd_firacode_sha256}" /usr/share/fonts/fir
 install_nerd_font Terminus.tar.xz "${nerd_terminus_sha256}" /usr/share/fonts/terminess-nerd
 fc-cache -f
 
+# Qt: KvGnomeDark with the theme's colours, as two templates rendered per theme
+# (before the wallpapers, whose `hypr-theme set` then renders them for every theme).
+python3 /tmp/build/kvantum-templates.py /usr/share/Kvantum/KvGnomeDark /usr/share/atomic-hyprland/themed
+
 /tmp/build/render-wallpapers.sh
 
 # SDDM runs as root before any theme is chosen, so its colours are rendered

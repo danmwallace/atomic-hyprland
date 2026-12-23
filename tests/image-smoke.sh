@@ -128,6 +128,14 @@ check bash -c '! fc-list | grep -q RobotoMono'
 check test -d /usr/share/icons/Papirus-Dark
 check test -d /usr/share/icons/breeze_cursors
 check test -d /usr/share/Kvantum/KvGnomeDark
+# Qt: the palette Kvantum theme, generated from KvGnomeDark at build and linked from skel
+check grep -q '{{ accent }}' /usr/share/atomic-hyprland/themed/kvantum.svg.tpl
+check bash -c '! grep -qi 15539e /usr/share/atomic-hyprland/themed/kvantum.svg.tpl /usr/share/atomic-hyprland/themed/kvantum.kvconfig.tpl'
+check grep -qx 'highlight.color={{ accent }}' /usr/share/atomic-hyprland/themed/kvantum.kvconfig.tpl
+check test "$(readlink /etc/skel/.config/Kvantum/AtomicHyprland/AtomicHyprland.svg)" = ../../atomic-hyprland/current/theme/kvantum.svg
+check test "$(readlink /etc/skel/.config/Kvantum/AtomicHyprland/AtomicHyprland.kvconfig)" = ../../atomic-hyprland/current/theme/kvantum.kvconfig
+check grep -qx 'theme=AtomicHyprland' /etc/skel/.config/Kvantum/kvantum.kvconfig
+check bash -c 'hypr-theme render /usr/share/atomic-hyprland/themed/kvantum.kvconfig.tpl /usr/share/atomic-hyprland/themes/monochrome-green/colors.toml | grep -qx "highlight.color=#39ff14"'
 check test "$(readlink /etc/skel/.config/gtk-4.0/gtk.css)" = ../atomic-hyprland/current/theme/gtk.css
 check grep -q 'QT_STYLE_OVERRIDE", "kvantum"' /usr/share/atomic-hyprland/hypr/env.lua
 check bash -c '! grep -q qt6ct /usr/share/atomic-hyprland/hypr/env.lua'
