@@ -208,7 +208,8 @@ restart_swaybg() { want_apply && have systemctl && systemctl --user try-restart 
 
 # apply_settings: the desktop settings that live outside the rendered files
 # (gsettings, the Flatpak override) plus the user's hooks. Qt needs nothing
-# here: skel's kvantum.kvconfig points Kvantum at the shipped KvGnomeDark. Run by
+# here: skel links ~/.config/Kvantum/AtomicHyprland/ to the rendered kvantum.* files, and
+# Qt apps pick the theme up when they start. Run by
 # `set`, `refresh` and, at every login, by `hypr-theme apply` from autostart.
 apply_settings() {
     local name="$1" cursor icons

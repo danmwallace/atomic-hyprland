@@ -120,7 +120,10 @@ check test "$(readlink $skel/gtk-3.0/gtk.css)" = ../atomic-hyprland/current/them
 check test "$(readlink $skel/gtk-4.0/gtk.css)" = ../atomic-hyprland/current/theme/gtk.css
 check grep -q '@define-color accent_bg_color #39ff14;' $s/current/theme/gtk.css
 check grep -q '@define-color accent_fg_color #0a0a0a;' $s/current/theme/gtk.css
-check grep -qx 'theme=KvGnomeDark' $skel/Kvantum/kvantum.kvconfig
+check grep -qx 'theme=AtomicHyprland' $skel/Kvantum/kvantum.kvconfig
+for f in svg kvconfig; do
+    check test "$(readlink $skel/Kvantum/AtomicHyprland/AtomicHyprland.$f)" = ../../atomic-hyprland/current/theme/kvantum.$f
+done
 check grep -q 'hl.env("QT_STYLE_OVERRIDE", "kvantum")' $share/hypr/env.lua
 check bash -c '! grep -q qt6ct '"$share"'/hypr/env.lua'
 check grep -q 'XCURSOR_THEME", palette.cursor_theme' $share/hypr/env.lua
