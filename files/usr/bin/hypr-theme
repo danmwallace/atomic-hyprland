@@ -206,6 +206,28 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 restart_swaybg() { want_apply && have systemctl && systemctl --user try-restart swaybg.service >/dev/null 2>&1 || true; }
 
+# gtk_themes: the two user GTK themes the gtk-theme switch alternates between. Each is
+# adw-gtk3-dark plus the rendered gtk.css (libadwaita's named colours, which adw-gtk3
+# reads), so the colours come from the theme and not from ~/.config/gtk-3.0/gtk.css: that
+# file is loaded once at startup above any theme, and its stale colours would win. The
+# image's own link there is removed; a gtk.css of the user's own is left alone.
+gtk_themes() {
+    local dir="${XDG_DATA_HOME:-${HOME}/.local/share}/themes" n v f
+    for n in a b; do
+        for v in 3.0 4.0; do
+            f="${dir}/AtomicHyprland-${n}/gtk-${v}/gtk.css"
+            mkdir -p "$(dirname "${f}")"
+            printf '%s\n' "/* Written by hypr-theme: adw-gtk3-dark with the current theme's colours. */" \
+                "@import url(\"file:///usr/share/themes/adw-gtk3-dark/gtk-${v}/gtk.css\");" \
+                "@import url(\"file://${current}/theme/gtk.css\");" > "${f}.new"
+            mv -f "${f}.new" "${f}"
+        done
+    done
+    f="${HOME}/.config/gtk-3.0/gtk.css"
+    [[ -L "${f}" && "$(readlink "${f}")" == ../atomic-hyprland/current/theme/gtk.css ]] && rm -f "${f}"
+    return 0
+}
+
 # apply_settings: the desktop settings that live outside the rendered files
 # (gsettings, the Flatpak override) plus the user's hooks. Qt needs nothing
 # here: skel links ~/.config/Kvantum/AtomicHyprland/ to the rendered kvantum.* files, and
@@ -216,12 +238,16 @@ apply_settings() {
     want_apply || return 0
     cursor="$(sed -nE 's/^cursor_theme *= *"?([^"]*)"?$/\1/p' "${current}/theme/colors.toml" | head -1)"
     icons="$(cat "${current}/theme/icons.theme" 2>/dev/null || echo Papirus-Dark)"
+    gtk_themes
     if have gsettings; then
         gsettings set org.gnome.desktop.interface color-scheme prefer-dark >/dev/null 2>&1 || true
-        # adw-gtk3-dark reads gtk.css's named colours for GTK3 (and Chromium's GTK mode).
-        # Open GTK apps and Chromium read gtk.css when they start and don't reload it on
-        # a switch (measured 2026-11-27): they take a new theme when restarted.
-        gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark >/dev/null 2>&1 || true
+        # Switch to the other of the two names: GTK reloads a theme (imports included) when
+        # gtk-theme changes, so open GTK3 / GTK4 windows and Chromium in GTK mode recolour
+        # (measured 2026-12-23). libadwaita ignores gtk-theme and keeps gtk-4.0/gtk.css.
+        local gtk_now gtk_next=AtomicHyprland-a
+        gtk_now="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null | tr -d "'")"
+        [[ "${gtk_now}" == AtomicHyprland-a ]] && gtk_next=AtomicHyprland-b
+        gsettings set org.gnome.desktop.interface gtk-theme "${gtk_next}" >/dev/null 2>&1 || true
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" >/dev/null 2>&1 || true
         [[ -n "${cursor}" ]] && gsettings set org.gnome.desktop.interface cursor-theme "${cursor}" >/dev/null 2>&1 || true
     fi

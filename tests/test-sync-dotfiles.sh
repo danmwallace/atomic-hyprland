@@ -20,6 +20,8 @@ else
 fi
 share="$(mktemp -d)"
 export HOME="$(mktemp -d)"
+# hypr-theme writes GTK themes under XDG_DATA_HOME; keep them in the throwaway HOME.
+export XDG_DATA_HOME="$HOME/.local/share"
 export ATOMIC_HYPRLAND_SHARE="${share}"
 cp -a "${src_share}/." "${share}/"
 # A managed executable to prove modes are preserved (the image's skel has none we rely on).

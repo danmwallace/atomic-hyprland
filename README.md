@@ -171,10 +171,11 @@ it to `~/.config/swaync/config.json` to change them, and put style changes in
 `/usr/share/atomic-hyprland/themed/*.tpl` into
 `~/.config/atomic-hyprland/current/theme/`; each app's config carries one
 include line pointing there (Hyprland, waybar, swaync, wofi, hyprlock, Ghostty,
-Alacritty, btop, GTK's `gtk.css`). GTK gets adw-gtk3-dark + Papirus-Dark through
-`gsettings` and the theme's colours through `gtk.css`, Qt goes through Kvantum
-(KvGnomeDark recoloured with the theme's accent and backgrounds, rendered as
-`kvantum.kvconfig` and `kvantum.svg`; Qt apps pick it up when they start),
+Alacritty, btop, GTK's `gtk.css`). GTK gets the theme's colours on top of
+adw-gtk3-dark and Papirus-Dark through `gsettings` (see "Apps that follow the
+theme"), Qt goes through Kvantum (KvGnomeDark recoloured with the theme's
+accent and backgrounds, rendered as `kvantum.kvconfig` and `kvantum.svg`; Qt
+apps pick it up when they start),
 Flatpaks follow through the settings portal plus a per-user `flatpak override`,
 and Chromium follows GTK once set to "Use GTK" (see "Apps that follow the theme").
 
@@ -297,9 +298,11 @@ recolours these apps:
   - **Vesktop:** the theme's community port, a stylesheet pinned to a commit. Themes without a self-contained port use Midnight in the theme's accent colour.
 
   Each theme's `apps.toml` names these, and the hooks in `/usr/share/atomic-hyprland/hooks/theme-set.d/` apply them.
-- **When the app next starts: GTK apps (GTK3 and GTK4) and Chromium.**
-  - `gtk.css` sets libadwaita's named colours from the theme, and GTK3 uses `adw-gtk3-dark`, which reads them. Chromium in GTK mode follows GTK3.
-  - These apps read `gtk.css` only at startup, so windows that are already open keep the old colours until you restart the app (measured 2026-11-27).
+- **At once: GTK3 apps, plain GTK4 apps and Chromium in GTK mode.**
+  - `gtk.css` sets libadwaita's named colours from the theme. `hypr-theme` keeps two user GTK themes, `AtomicHyprland-a` and `-b` in `~/.local/share/themes`, each `adw-gtk3-dark` plus that `gtk.css`, and every `set` switches `gtk-theme` to the other one. GTK reloads a theme when its name changes, so open windows recolour (measured 2026-12-23).
+  - Keep your own GTK3 CSS out of `~/.config/gtk-3.0/gtk.css` if you want it to follow theme switches: GTK reads that file once, at startup, above any theme.
+- **When the app next starts: libadwaita apps (Nautilus, most GNOME apps).**
+  - libadwaita ignores `gtk-theme` and reads `~/.config/gtk-4.0/gtk.css` (a link to the rendered one) only at startup.
   - Nautilus keeps running in the background after its window closes, so restart it with `nautilus -q`.
 
 Helix's themes and syntax highlighting come from `helix-themes` and `helix-parsers`.

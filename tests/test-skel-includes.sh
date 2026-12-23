@@ -116,7 +116,9 @@ check grep -q '^Name=Adwaita-dark$' files/usr/share/themes/Adwaita-dark/index.th
 check grep -qx 'gtk-icon-theme-name=Papirus-Dark' $skel/gtk-3.0/settings.ini
 check grep -qx 'gtk-cursor-theme-name=breeze_cursors' $skel/gtk-3.0/settings.ini
 check grep -qx 'gtk-application-prefer-dark-theme=1' $skel/gtk-3.0/settings.ini
-check test "$(readlink $skel/gtk-3.0/gtk.css)" = ../atomic-hyprland/current/theme/gtk.css
+# GTK3 takes its colours from the AtomicHyprland-a/-b themes hypr-theme writes (live switching);
+# a user gtk.css would be loaded once above them and pin the old colours
+check test ! -e $skel/gtk-3.0/gtk.css -a ! -L $skel/gtk-3.0/gtk.css
 check test "$(readlink $skel/gtk-4.0/gtk.css)" = ../atomic-hyprland/current/theme/gtk.css
 check grep -q '@define-color accent_bg_color #39ff14;' $s/current/theme/gtk.css
 check grep -q '@define-color accent_fg_color #0a0a0a;' $s/current/theme/gtk.css
