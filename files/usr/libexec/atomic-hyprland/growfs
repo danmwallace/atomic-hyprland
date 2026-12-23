@@ -1,0 +1,45 @@
+#!/usr/bin/bash
+# Grow the partition behind /sysroot, and its filesystem, to fill the disk.
+# Run by atomic-hyprland-growfs.service on VMs only: the bootc qcow2 ships a
+# fixed-size root, and a VM whose /var fills up stops taking updates quietly.
+# Encrypted and LVM roots (the physical machines) are never touched.
+set -euo pipefail
+
+sys_block="${SYS_BLOCK_ROOT:-/sys/class/block}"
+log() { echo "growfs: $*"; }
+
+if ! source="$(findmnt -no SOURCE /sysroot)"; then
+    log "/sysroot is not a mount, nothing to grow"
+    exit 0
+fi
+# btrfs reports the subvolume as /dev/vda4[/root]
+part="${source%%\[*}"
+
+type="$(lsblk -no TYPE "$part")"
+if [ "$type" != part ]; then
+    log "$part is a $type, not a plain partition; leaving it alone"
+    exit 0
+fi
+
+disk="/dev/$(lsblk -no PKNAME "$part")"
+# The partition number, from sysfs: names like nvme0n1p4 do not parse cleanly.
+num="$(cat "$sys_block/${part##*/}/partition")"
+
+rc=0
+out="$(growpart "$disk" "$num" 2>&1)" || rc=$?
+log "$out"
+if [ "$rc" -eq 1 ] && [[ "$out" == NOCHANGE* ]]; then
+    exit 0
+elif [ "$rc" -ne 0 ]; then
+    log "growpart $disk $num failed (exit $rc)"
+    exit 1
+fi
+
+# /sysroot is mounted read-only; /var is the same filesystem, mounted rw.
+fstype="$(lsblk -no FSTYPE "$part")"
+case "$fstype" in
+    btrfs) btrfs filesystem resize max /var ;;
+    xfs) xfs_growfs /var ;;
+    ext4) resize2fs "$part" ;;
+    *) log "no grow step for a $fstype filesystem; partition grown, filesystem left as is" ;;
+esac
