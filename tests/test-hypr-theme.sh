@@ -19,6 +19,8 @@ export HYPR_THEME_STATE="$(mktemp -d)"
 export HYPR_THEME_NO_APPLY=1
 # A throwaway HOME so a real ~/Pictures/Wallpapers never joins the rotation.
 export HOME="$(mktemp -d)"
+# hypr-theme honours XDG_DATA_HOME (GTK themes); never let a run write into the real one.
+export XDG_DATA_HOME="$HOME/.local/share"
 unset HYPRLAND_INSTANCE_SIGNATURE
 
 # list exits 0 with no user themes directory (the usual case): ensure-theme
@@ -80,7 +82,44 @@ check bash -c 'unset HYPR_THEME_NO_APPLY; export HYPRLAND_INSTANCE_SIGNATURE=tes
 # GTK uses adw-gtk3-dark, which reads the theme's named colours (gtk.css); it is set
 # once, with no nudge through another theme: open GTK apps don't reload gtk.css on a
 # theme change anyway (measured 2026-11-27), they pick up a new theme when restarted
-check bash -c 'unset HYPR_THEME_NO_APPLY; export HYPRLAND_INSTANCE_SIGNATURE=test; bin=$(mktemp -d); for c in hyprctl systemctl flatpak pkill swaybg; do printf "#!/bin/sh\n" > "$bin/$c"; chmod +x "$bin/$c"; done; printf "#!/bin/sh\necho \"\$*\" >> %s\n" "$bin/gs.log" > "$bin/gsettings"; chmod +x "$bin/gsettings"; PATH="$bin:$PATH" hypr-theme set fixture && test "$(grep " gtk-theme " "$bin/gs.log")" = "set org.gnome.desktop.interface gtk-theme adw-gtk3-dark"'
+# Live GTK3 / Chromium: the colours live in a user theme under two names, and each apply
+# switches gtk-theme to the other one; GTK reloads its theme (and the imported gtk.css) on a
+# name change, never the user gtk.css (measured 2026-12-23).
+gsbin="$(mktemp -d)"
+for c in hyprctl systemctl flatpak pkill swaybg; do printf '#!/bin/sh\n' > "$gsbin/$c"; chmod +x "$gsbin/$c"; done
+cat > "$gsbin/gsettings" <<GS
+#!/bin/sh
+# Remembers gtk-theme like dconf would; starts at the image default.
+f="$gsbin/gtk-theme"
+if [ "\$1" = get ] && [ "\$3" = gtk-theme ]; then
+    if [ -f "\$f" ]; then echo "'\$(cat "\$f")'"; else echo "'adw-gtk3-dark'"; fi
+elif [ "\$1" = set ] && [ "\$3" = gtk-theme ]; then
+    echo "\$4" > "\$f"
+fi
+GS
+chmod +x "$gsbin/gsettings"
+gtkapply() { ( unset HYPR_THEME_NO_APPLY; export HYPRLAND_INSTANCE_SIGNATURE=test PATH="$gsbin:$PATH"; hypr-theme apply >/dev/null 2>&1 ); cat "$gsbin/gtk-theme"; }
+themes="$HOME/.local/share/themes"
+mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
+ln -sfn ../atomic-hyprland/current/theme/gtk.css "$HOME/.config/gtk-3.0/gtk.css"
+ln -sfn ../atomic-hyprland/current/theme/gtk.css "$HOME/.config/gtk-4.0/gtk.css"
+check test "$(gtkapply)" = AtomicHyprland-a
+check test "$(gtkapply)" = AtomicHyprland-b
+check test "$(gtkapply)" = AtomicHyprland-a
+for n in a b; do
+    check grep -qF '@import url("file:///usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css");' "$themes/AtomicHyprland-$n/gtk-3.0/gtk.css"
+    check grep -qF "@import url(\"file://$HYPR_THEME_STATE/current/theme/gtk.css\");" "$themes/AtomicHyprland-$n/gtk-3.0/gtk.css"
+    check grep -qF '@import url("file:///usr/share/themes/adw-gtk3-dark/gtk-4.0/gtk.css");' "$themes/AtomicHyprland-$n/gtk-4.0/gtk.css"
+    check grep -qF "@import url(\"file://$HYPR_THEME_STATE/current/theme/gtk.css\");" "$themes/AtomicHyprland-$n/gtk-4.0/gtk.css"
+done
+# the image's old gtk-3.0 link goes (its colours, loaded once, would beat the switched theme);
+# gtk-4.0's stays for libadwaita, which ignores gtk-theme
+check test ! -e "$HOME/.config/gtk-3.0/gtk.css" -a ! -L "$HOME/.config/gtk-3.0/gtk.css"
+check test -L "$HOME/.config/gtk-4.0/gtk.css"
+# a gtk-3.0/gtk.css of the user's own is never removed
+echo '/* mine */' > "$HOME/.config/gtk-3.0/gtk.css"; gtkapply >/dev/null
+check grep -q mine "$HOME/.config/gtk-3.0/gtk.css"
+rm -f "$HOME/.config/gtk-3.0/gtk.css"
 # apply: desktop settings only (gsettings, flatpak, hooks), no reload/restarts; needs a session
 check bash -c 'unset HYPR_THEME_NO_APPLY; export HYPRLAND_INSTANCE_SIGNATURE=test; bin=$(mktemp -d); for c in hyprctl systemctl gsettings flatpak pkill swaybg; do printf "#!/bin/sh\necho called-%s >> %s\n" "$c" "$bin/log" > "$bin/$c"; chmod +x "$bin/$c"; done; PATH="$bin:$PATH" hypr-theme apply && grep -q called-gsettings "$bin/log" && grep -q called-flatpak "$bin/log" && ! grep -q called-hyprctl "$bin/log" && ! grep -q called-systemctl "$bin/log"'
 # apply needs only the session bus (it runs before the compositor too); without one it does nothing
