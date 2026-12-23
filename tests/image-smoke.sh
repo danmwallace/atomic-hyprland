@@ -154,6 +154,12 @@ check grep -qx 'DefaultSession=hyprland-uwsm.desktop' /etc/sddm.conf.d/10-atomic
 check bash -c '! grep -rq abstractdark /etc/sddm.conf.d /usr/share/atomic-hyprland'
 check bash -c '! grep -q VirtualKeyboard /usr/share/sddm/themes/atomic-hyprland/Main.qml'
 check bash -c '! test -e /etc/sddm.conf.d/10-theme.conf'
+# ...and recoloured at boot from the last user's theme (greeter-theme writes the .user target)
+check test "$(readlink /usr/share/sddm/themes/atomic-hyprland/theme.conf.user)" = /var/lib/atomic-hyprland/greeter/theme.conf
+check test -x /usr/libexec/atomic-hyprland/greeter-theme
+check systemctl is-enabled atomic-hyprland-greeter-theme.service
+check test -f /usr/share/atomic-hyprland/themed/greeter.conf.tpl
+check bash -c '! test -e /var/lib/atomic-hyprland/greeter'
 check test -f /usr/share/wayland-sessions/hyprland-uwsm.desktop
 # Chromium with the Claude extension (managed policy); Firefox is a Flatpak concern of the control repo
 check rpm -q chromium

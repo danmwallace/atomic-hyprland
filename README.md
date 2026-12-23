@@ -156,7 +156,7 @@ geometry (rounding 3, gaps 4/8, solid 2 px accent border, no blur or shadows),
 a floating bar that is quiet until something needs attention (glyphs only;
 numbers in tooltips; accent for charging / idle-inhibit / do-not-disturb,
 red for a hot GPU, low battery, muted audio, no network). The greeter is a
-small SDDM theme in the same palette with no virtual keyboard.
+small SDDM theme with no virtual keyboard, coloured at boot from the last user's theme.
 
 **Notifications** are SwayNotificationCenter (swaync). Popups hide after 6 s
 (4 s for low priority) into a panel; critical ones, like the agent's approval
@@ -304,6 +304,9 @@ recolours these apps:
 - **When the app next starts: libadwaita apps (Nautilus, most GNOME apps).**
   - libadwaita ignores `gtk-theme` and reads `~/.config/gtk-4.0/gtk.css` (a link to the rendered one) only at startup.
   - Nautilus keeps running in the background after its window closes, so restart it with `nautilus -q`.
+- **At the next boot: the login screen.**
+  - SDDM runs before anyone logs in, so at boot a root service (`atomic-hyprland-greeter-theme`) copies the colours and plain background of the user the greeter preselects (the last one to log in) to `/var/lib/atomic-hyprland/greeter/`, which the greeter reads on top of its built-in monochrome-green. It reads your files as you, keeps only the colour keys and a PNG under 32 MiB, and on any problem leaves the last good colours.
+  - It reads `~/.config/atomic-hyprland/current/theme`, so a non-default `XDG_CONFIG_HOME` keeps the built-in colours.
 
 Helix's themes and syntax highlighting come from `helix-themes` and `helix-parsers`.
 

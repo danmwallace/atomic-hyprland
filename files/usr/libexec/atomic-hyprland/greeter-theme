@@ -1,0 +1,69 @@
+#!/usr/bin/bash
+# greeter-theme: colour the login screen from the theme of the user SDDM will
+# preselect. Runs as root before SDDM at every boot
+# (atomic-hyprland-greeter-theme.service). SDDM reads theme.conf.user on top
+# of the image's theme.conf, and the image links that file to
+# ${out}/theme.conf, so writing here is all it takes; without the file the
+# greeter keeps the build-time colours.
+#
+# The user's files are read as that user (setpriv), so a symlink in their home
+# can't make root copy out a file only root can read. Only the known colour
+# keys, each #rrggbb, and a PNG under 32 MiB get through. Any problem keeps
+# the last good files and exits 0: the greeter is never held up.
+set -uo pipefail
+
+state="${GREETER_STATE_FILE:-/var/lib/sddm/state.conf}"
+out="${GREETER_OUT_DIR:-/var/lib/atomic-hyprland/greeter}"
+keys=(background_color background_alt surface foreground foreground_dim accent critical)
+max_png=$((32 * 1024 * 1024))
+
+log() { echo "greeter-theme: $*"; }
+keep() { log "$*; the greeter keeps its current colours"; exit 0; }
+
+user="$(sed -n '/^\[Last\]/,/^\[/{s/^User=//p}' "${state}" 2>/dev/null | head -1)"
+[[ -n "${user}" ]] || keep "no last user in ${state}"
+[[ "${user}" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || keep "unexpected user name in ${state}"
+IFS=: read -r _ _ uid gid _ home _ < <(getent passwd "${user}") || keep "${user} is not an account here"
+[[ "${uid}" =~ ^[0-9]+$ && "${gid}" =~ ^[0-9]+$ ]] || keep "no uid for ${user}"
+(( uid >= 1000 )) || keep "${user} is a system account"
+[[ "${home}" == /* ]] || keep "${user} has no home directory"
+theme="${home}/.config/atomic-hyprland/current/theme"
+
+as_user() { setpriv --reuid="${uid}" --regid="${gid}" --init-groups -- "$@"; }
+
+conf="$(as_user head -c 65536 "${theme}/greeter.conf" 2>/dev/null)" || keep "cannot read ${user}'s greeter.conf"
+declare -A val=()
+while IFS='=' read -r k v; do
+    for want in "${keys[@]}"; do
+        [[ "${k}" == "${want}" && "${v}" =~ ^#[0-9A-Fa-f]{6}$ ]] && val["${k}"]="${v}"
+    done
+done <<< "${conf}"
+for k in "${keys[@]}"; do
+    [[ -n "${val[${k}]:-}" ]] || keep "${user}'s greeter.conf has no valid ${k}"
+done
+
+if ! { mkdir -p "${out}" && chmod 0755 "${out}"; }; then keep "cannot create ${out}"; fi
+new="$(mktemp -d "${out}/.new.XXXXXX")" || keep "cannot write to ${out}"
+trap 'rm -rf "${new}"' EXIT
+
+bg=""
+png="${new}/background.png"
+if as_user head -c $((max_png + 1)) "${theme}/backgrounds/00-plain.png" > "${png}" 2>/dev/null \
+    && size="$(stat -c %s "${png}")" && (( size > 8 && size <= max_png )) \
+    && [[ "$(head -c 8 "${png}" | od -An -tx1 | tr -d ' \n')" == 89504e470d0a1a0a ]]; then
+    chmod 0644 "${png}" && mv -f "${png}" "${out}/background.png" && bg="${out}/background.png"
+else
+    rm -f "${out}/background.png"
+    log "no usable background in ${user}'s theme; the greeter shows the plain colour"
+fi
+
+write_conf() {
+    echo "# Written at boot by greeter-theme from ${user}'s theme. Overrides theme.conf."
+    echo "[General]"
+    echo "background=${bg}"
+    for k in "${keys[@]}"; do echo "${k}=${val[${k}]}"; done
+}
+if ! { write_conf > "${new}/theme.conf" && chmod 0644 "${new}/theme.conf" && mv -f "${new}/theme.conf" "${out}/theme.conf"; }; then
+    keep "cannot write ${out}/theme.conf"
+fi
+log "the greeter follows ${user}'s theme"

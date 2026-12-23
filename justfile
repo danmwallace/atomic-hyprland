@@ -46,6 +46,7 @@ test-host:
     bash tests/test-skel-includes.sh
     bash tests/test-binds.sh
     bash tests/test-growfs.sh
+    bash tests/test-greeter-theme.sh
     bash tests/test-terminal.sh
     bash tests/test-agent.sh
     bash tests/test-iso.sh

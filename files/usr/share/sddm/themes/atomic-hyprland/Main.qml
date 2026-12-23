@@ -1,6 +1,7 @@
 // atomic-hyprland SDDM greeter: clock, name, one password field, session and
 // power controls. Colours come from theme.conf (rendered from the default
-// palette at image build). No virtual keyboard: InputMethod= is empty in
+// palette at image build) and theme.conf.user on top (the last user's theme,
+// written at boot by greeter-theme). No virtual keyboard: InputMethod= is empty in
 // /etc/sddm.conf.d/10-atomic-hyprland.conf and nothing here imports one.
 import QtQuick 2.15
 

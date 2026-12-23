@@ -1,0 +1,17 @@
+# Colour the login screen from the theme of the user SDDM will preselect:
+# greeter-theme copies their rendered greeter colours and plain background to
+# /var/lib/atomic-hyprland/greeter, which the greeter's theme.conf.user links
+# to. It runs at every boot so the last theme chosen shows after a reboot. Any
+# problem leaves the last good colours (or the image's) and never holds SDDM up.
+[Unit]
+Description=Colour the login screen from the last user's theme
+After=local-fs.target
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atomic-hyprland/greeter-theme
+TimeoutStartSec=15s
+
+[Install]
+WantedBy=graphical.target
